@@ -25,8 +25,16 @@ internal sealed partial class Desk
         };
         win.PreviewKeyDown += (s, e) => {
             if (At<Grid>("zoom").Visibility != Visibility.Visible) return;
-            if (e.Key == Key.Escape) Expand(false);
-            if (e.Key == Key.Escape || e.Key == Key.Enter) e.Handled = true;
+            if (e.Key == Key.Escape) { Expand(false); e.Handled = true; }
+            else if (e.Key == Key.Enter) e.Handled = true;
+            else if (Keyboard.Modifiers == ModifierKeys.None && (e.Key == Key.Left || e.Key == Key.Right))
+                e.Handled = BrowseResult(e.Key == Key.Left ? -1 : 1);
+        };
+        win.KeyDown += (s, e) => {
+            if (e.Handled || At<Grid>("zoom").Visibility == Visibility.Visible || Keyboard.Modifiers != ModifierKeys.None) return;
+            if (e.Key != Key.Left && e.Key != Key.Right) return;
+            if (Keyboard.FocusedElement is TextBox || Keyboard.FocusedElement is ComboBox || At<Grid>("dial").IsKeyboardFocusWithin) return;
+            if (pages[Mode].Count > 1 && BrowseResult(e.Key == Key.Left ? -1 : 1)) e.Handled = true;
         };
         B("expand").Click += delegate { Expand(true); };
         B("shrink").Click += delegate { Expand(false); };

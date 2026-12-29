@@ -18,9 +18,9 @@ using Map = System.Collections.Generic.Dictionary<string, object>;
 
 [assembly: AssemblyTitle("千问画室 · 无审查版")]
 [assembly: AssemblyProduct("千问画室 · 无审查版")]
-[assembly: AssemblyVersion("3.1.3.0")]
-[assembly: AssemblyFileVersion("3.1.3.0")]
-[assembly: AssemblyInformationalVersion("3.1.3")]
+[assembly: AssemblyVersion("3.1.4.0")]
+[assembly: AssemblyFileVersion("3.1.4.0")]
+[assembly: AssemblyInformationalVersion("3.1.4")]
 
 internal sealed partial class Desk : IDisposable
 {

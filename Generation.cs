@@ -22,7 +22,7 @@ internal sealed partial class Desk
     LiveProgress live;
     bool online, owned, waiting, polling, sending, cancelling, failed, launched;
     int queue, idlePolls, pollDelay, faults;
-    string job, stage;
+    string job, pendingJob, stage;
     long actualSeed;
 
     static Map M(object x) { return (Map)x; }
@@ -255,6 +255,7 @@ internal sealed partial class Desk
         firstSeed=actualSeed;ordinal=0;runText=text;
         Save();
         sending = true;
+        pendingJob = "";
         cancelling = false;
         idlePolls = 0;
         int run = ++runSerial;
@@ -280,7 +281,7 @@ internal sealed partial class Desk
         }
         catch (OperationCanceledException) { if (run == runSerial) Finish("提交已中止，请重试", false); }
         catch (Exception ex) { if (run == runSerial) Finish("提交失败  ·  " + ex.Message, false); }
-        finally { sending = false; if (!closing) Refresh(); }
+        finally { if (run == runSerial) sending = false; if (!closing) Refresh(); }
     }
 
     void Progress(string id, string node, int step, int max)
@@ -288,7 +289,8 @@ internal sealed partial class Desk
         if (String.IsNullOrEmpty(node) || win.Dispatcher.HasShutdownStarted) return;
         win.Dispatcher.BeginInvoke(new Action(() => {
             if (closing || cancelling || (job == null && !sending)) return;
-            if (!String.IsNullOrEmpty(id) && job != null && id != job) return;
+            string expected = job ?? pendingJob;
+            if (!String.IsNullOrEmpty(id) && expected != null && id != expected) return;
             if (node == "10" && max > 0)
             {
                 stage = "扩散采样   " + step + " / " + max + " 步   ·   " + (100 * step / max) + "%";
@@ -367,7 +369,7 @@ internal sealed partial class Desk
 
     void EndRun(string message, bool ok)
     {
-        job = null;
+        job = pendingJob = null;
         sending = false;
         cancelling = false;
         ClearDraft();

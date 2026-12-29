@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Diagnostics;
 using System.IO;
@@ -67,10 +67,10 @@ internal sealed partial class Desk
         Refresh();
     }
 
-    static bool Queued(Map data, string key, string id)
+    internal static bool Queued(Map data, string key, string id)
     {
         object value;
-        if (!data.TryGetValue(key, out value)) return false;
+        if (data == null || !data.TryGetValue(key, out value)) return false;
         var rows = value as IList;
         if (rows == null) return false;
         foreach (object row in rows)
@@ -93,7 +93,7 @@ internal sealed partial class Desk
             if (!cancelling) Say(stage);
             return;
         }
-        if (++idlePolls < 8) return;
+        if (++idlePolls < (cancelling ? 2 : 8)) return;
         Finish(cancelling ? "已取消" : "后台没有收到本次任务，请重新生成" + (ordinal > 0 ? "  ·  已保存 " + ordinal + " 张" : ""), false);
     }
 

@@ -1,7 +1,7 @@
 ﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
- Title="千问画室 V3.1.3 无审查版" Width="1180" Height="800" MinWidth="928" MinHeight="664" AllowDrop="True"
+ Title="千问画室 V3.1.4 无审查版" Width="1180" Height="800" MinWidth="928" MinHeight="664" AllowDrop="True"
  WindowStartupLocation="CenterScreen" Background="{DynamicResource base}" Foreground="{DynamicResource text}"
  FontFamily="Microsoft YaHei UI" FontSize="14" UseLayoutRounding="True"
  TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="Grayscale">
@@ -228,7 +228,7 @@
      <TextBlock FontWeight="Bold" FontSize="18" VerticalAlignment="Center" Text="千问画室" Margin="11,0,7,0"/>
      <Button Name="noticeBadge" shell:WindowChrome.IsHitTestVisibleInChrome="True" Padding="6,2" VerticalAlignment="Center" Background="{DynamicResource accentFill}" Foreground="{DynamicResource mint}" ToolTip="底层模型原生支持无审查生图，画室不额外过滤。点击查看免责声明。">
       <StackPanel>
-       <TextBlock FontSize="10" HorizontalAlignment="Center" Foreground="{DynamicResource mint}" Text="V3.1.3  ·  无审查版"/>
+       <TextBlock FontSize="10" HorizontalAlignment="Center" Foreground="{DynamicResource mint}" Text="V3.1.4  ·  无审查版"/>
        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
         <Path Width="9" Height="10" Stretch="Uniform" Fill="{x:Null}" Stroke="{DynamicResource mint}" StrokeThickness="1.2" Data="M2,6 L12,6 12,14 2,14 Z M4,6 V4 C4,0 10,0 10,4" Margin="0,0,4,0"/>
         <TextBlock Text="UNCENSORED" FontSize="10" FontFamily="Segoe UI" FontWeight="SemiBold" Foreground="{DynamicResource mint}"/>

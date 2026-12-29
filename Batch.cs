@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -23,18 +23,22 @@ internal sealed partial class Desk
         B("prevResult").IsEnabled=selectedPage[Mode]>0;
         B("nextResult").IsEnabled=selectedPage[Mode]<count-1;
     }
-    void BrowseResult(int offset)
+    bool BrowseResult(int offset)
     {
-        if(Busy)return;
+        if(sending || job!=null || ProOpen || showingOriginal || At<Grid>("scrim").Visibility==Visibility.Visible)return false;
         int next=selectedPage[Mode]+offset;
-        if(next<0 || next>=pages[Mode].Count)return;
+        if(next<0 || next>=pages[Mode].Count)return false;
         try
         {
-            ShowFile(pages[Mode][next]);
+            int prior=selectedPage[Mode];
             selectedPage[Mode]=next;
-            UpdatePager();
+            try { ShowFile(pages[Mode][next]); }
+            catch { selectedPage[Mode]=prior; UpdatePager(); throw; }
+            if(At<Grid>("zoom").Visibility==Visibility.Visible)
+                At<Image>("zoomImage").Source=At<Image>("preview").Source;
+            return true;
         }
-        catch(Exception ex){Say("图片读取失败  ·  "+ex.Message);}
+        catch(Exception ex){Say("图片读取失败  ·  "+ex.Message);return true;}
     }
     void ClearDraft()
     {
@@ -69,6 +73,7 @@ internal sealed partial class Desk
         // ComfyUI accepts a canonical UUID chosen by the client, so a lost response can be traced.
         int run=runSerial;
         string id=Guid.NewGuid().ToString();
+        pendingJob=id;
         bool lost=false;
         try
         {
@@ -79,7 +84,14 @@ internal sealed partial class Desk
         catch(System.Net.Http.HttpRequestException){lost=true;}
         catch(IOException){lost=true;}
         if(closing || run!=runSerial)return;
+        if(lost && launched && !backend.Running)
+        {
+            Finish("服务已退出，任务中断",false);
+            Fault("ComfyUI 已退出，请查看日志或重试");
+            return;
+        }
         job=id;
+        pendingJob=null;
         confirming=lost;
         idlePolls=0;
         Dive(0,true);
@@ -89,6 +101,7 @@ internal sealed partial class Desk
     async void NextPicture()
     {
         job=null;
+        pendingJob="";
         sending=true;
         ordinal++;
         Fill(0);
@@ -96,7 +109,7 @@ internal sealed partial class Desk
         int run=runSerial;
         try { await SubmitPicture(); }
         catch(Exception ex){ if(run==runSerial)Finish("后续任务提交失败，已保存 "+ordinal+" 张  ·  "+ex.Message,false); }
-        finally { sending=false; if(!closing)Refresh(); }
+        finally { if(run==runSerial)sending=false; if(!closing)Refresh(); }
     }
     void PictureReady(string path)
     {

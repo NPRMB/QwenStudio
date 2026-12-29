@@ -1,4 +1,4 @@
-﻿# 千问画室 V3.1.3 无审查版 开发交接
+﻿# 千问画室 V3.1.4 无审查版 开发交接
 
 这份文档给接手源码的人和编程 Agent。所有路径以本文件所在的 `src` 为起点。没有原作者的电脑、聊天记录或本地模型，也能阅读、改界面和编译。要实际生成图片，仍需匹配的 NVIDIA 设备、驱动、ComfyUI 和模型。
 
@@ -15,7 +15,7 @@
 .\build.ps1 -Destination ..\build-local
 ```
 
-产物入口为 `..\build-local\QwenDesk.exe`。源码用系统 .NET Framework 4.8 x64 的 csc、WPF 和标准库，按现有 C# 5 语法维护。没有必须打开的 .sln。不要用只适用于新 .NET SDK 的写法替换几行后假定原脚本还可编译。当前构建脚本会检查随包 7zr.exe 的摘要。
+产物入口为 `..\build-local\QwenDesk.exe`。源码用系统 .NET Framework 4.8 x64 的 csc（`v4.0.30319`）、WPF 和标准库，**必须严格按 C# 5 语法维护**（禁止使用 `$""` 字符串插值、`?.` 空条件、`nameof`、`out var` 等 C# 6+ 语法）。没有必须打开的 .sln。当前构建脚本会检查随包 `7zr.exe` 的摘要以及所有含非 ASCII 字符源码的 UTF-8 BOM。
 
 | 想改什么 | 从这里开始 | 容易漏掉的联动 |
 |---|---|---|
@@ -199,6 +199,7 @@ WPF 以设备无关单位排版。100% 缩放下 1 单位通常对应 1 个物�
 | 3.0.3 | 已编译和打包。按发布者要求未运行应用和测试程序。 | 不能把旧版的 33 项检查算作 3.0.3 已通过，也不能声称 RTX 3060 或 4080 已实机通过。 |
 | 3.1.2 | 发布者反馈：GTX 1070、RTX 4080、RTX 3060 笔记本已跑通，安装、覆盖升级和卸载均已测试。GTX 1070 截图记录 1024 × 1024 用时 02:59。RTX 4060 笔记本测试中。 | 未附逐项测试日志。不代表所有驱动、模型、附加清理选项和专业参数组合均已覆盖。 |
 | 3.1.3 | 发布者反馈：已测试，未发现问题。 | 未附显卡型号和逐项测试日志。 |
+| 3.1.4 | 已通过主程序、SetupSupport、Inno 安装包、免安装包、源码包完整编译，离线测试程序 43 项断言全部通过。 | 打包机未执行安装器交互界面或实机 GPU 出图；实机表现沿用相同推理链路，仍以用户硬件实测为准。 |
 
 下一位维护者在获得测试授权后，可以按以下顺序验证。若只要求阅读、出方案或打包，遵守当次任务边界。
 
@@ -313,3 +314,14 @@ Inno 负责自己的应用清单和系统注册项，交互卸载前可额外选
 - LoadReference 在后台线程解码并冻结位图。Picture.Pixels 可能小于原图，比例和界面尺寸使用 SourceWidth、SourceHeight。importTicket 防止旧的读取结果覆盖新图。
 - 桌面快捷方式名称不带版本号。TidyShortcuts 只删除指向同一程序的旧版图标，并要求新名称的图标已经存在。
 - release.ps1、.iss 和含中文的源码保留 UTF-8 BOM，编辑后需要核对文件头。
+
+## 16. V3.1.4 并发竞态修复、交互边界与开源门禁
+
+完整改动和升级方法见 [升级报告](UPGRADE.md)。本版由下一棒 Agent 接力完成，保持 `AppId`、`NoticeRevision`、模型固定清单、工作流图结构与 `Config` JSON 格式零变更。
+
+- **异步提交退栈保护**：`Generate` 与 `NextPicture` 的 `finally` 块必须通过 `if (run == runSerial) sending = false;` 修改发送状态。否则 `ForceStop` 重启后台并立刻开始新任务时，上一轮尚未退栈的 30 秒 HTTP 请求或 `StageReference` 线程会把新任务的 `sending` 误清零。
+- **提交期进度过滤与崩溃直报**：`pendingJob` 在 `Generate` / `NextPicture` 启动时置为空串，在 `SubmitPicture` 生成客户端 UUID 后记录该 UUID，在转入 `job` 或 `EndRun` 时清空，避免 `sending` 窗口期内串入上一轮迟到的 WebSocket 消息。若 `SubmitPicture` 捕获网络/IO 异常时 `launched && !backend.Running` 已成立，直接走服务退出报错，不进入 `confirming` 核对。
+- **取消核对快速收敛**：`ConfirmJob` 在 `cancelling == true` 时最多核对 2 次不在队列即结束，正常超时响应丢失仍保持 8 次核对。
+- **粘贴与键盘翻页边界**：`KeepTextPaste` 保证焦点位于 `seed` 等非 `prompt` 可编辑 `TextBox` 时绝不把剪贴板图片当成参考图导入；`FromPixels` 统一拦截超过 1 亿像素（`100000000L`）的剪贴板或文件位图。键盘 `←` / `→` 翻页在非 `zoom` 模式下挂载于冒泡事件 `win.KeyDown`，并避开 `TextBox`、`ComboBox`、`dial`（三档动效滑块）和 `scrim` 弹层，切勿改回隧道事件 `PreviewKeyDown` 抢走子控件方向键。
+- **自动编码门禁与 C# 5 红线**：`build.ps1` 已内置非 ASCII 源码的 UTF-8 BOM 自动检查（覆盖 `.ps1`、`.cs`、`installer\*.cs`、`.iss`、`.isl`、`tests\*.cs`）。任何 AI Agent 用无 BOM 工具改写中文源码后都会在编译首步收到明确报错，按 UTF-8 with BOM 重新保存即可。系统 `csc.exe` 仅支持 C# 5，切勿引入 C# 6+ 语法。
+- **测试与 GitHub CI**：`tests/Smoke.cs` 现包含 `DriverAndQueueTests`（覆盖 SM 6.1 / 8.6 / 8.9 / 12.0 / 5.2 与 CUDA 驱动兼容边界及 `Desk.Queued`），`tests/DiscoveryTests.cs` 缩短了沙箱目录前缀以兼容 CI 和较深的工作路径。仓库内 `.github/workflows/build-test.yml` 在 `windows-latest` 上自动验证主程序、安装辅助程序、43 项离线测试及免安装/源码打包，并由 `release.ps1` 同步收入 `Source.zip`。

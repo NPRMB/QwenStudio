@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="48" viewBox="0 0 200 48">
+ <rect x=".5" y=".5" width="199" height="47" rx="13" fill="#86ead0" stroke="#53cdaf"/>
+ <path d="M5 14v5h16v-5M13 3v11m-5-5 5 5 5-5" transform="translate(20,12)" fill="none" stroke="#083733" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+ <text x="115" y="30" text-anchor="middle" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" font-weight="600" fill="#083733">安装版  ·  EXE</text></svg>

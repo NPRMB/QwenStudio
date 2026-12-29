@@ -5,6 +5,13 @@ try {
 $f = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 $tools = ".\tools\7zr.exe"
 if ((Get-FileHash -LiteralPath $tools -Algorithm SHA256).Hash -ne 'E80DB2DAD715A6C5ADABE292D31ED54E11F4E9B99CA349827B50573B175891BC') { throw "Check 7zr.exe" }
+foreach($entry in @(Get-ChildItem -Path '.\*.ps1','.\*.cs','.\installer\*.cs','.\installer\*.iss','.\installer\*.isl','.\tests\*.cs' -File)){
+    $raw=[IO.File]::ReadAllBytes($entry.FullName)
+    $nonAscii=$false; foreach($b in $raw){if($b -gt 127){$nonAscii=$true;break}}
+    if($nonAscii -and ($raw.Length -lt 3 -or $raw[0] -ne 0xEF -or $raw[1] -ne 0xBB -or $raw[2] -ne 0xBF)){
+        throw "UTF-8 BOM required for non-ASCII source: $($entry.FullName.Substring($PSScriptRoot.Length+1))"
+    }
+}
 if (!(Test-Path -LiteralPath $Destination)){New-Item -Path $Destination -ItemType Directory | Out-Null}
 $target = (Resolve-Path -LiteralPath $Destination).Path
 if($target -eq $PSScriptRoot){throw "Specify a separate output directory."}

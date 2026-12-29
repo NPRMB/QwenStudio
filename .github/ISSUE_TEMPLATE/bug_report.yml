@@ -1,0 +1,45 @@
+name: 问题反馈 / Bug Report
+description: 反馈安装、环境识别、断线重连或生图异常（请先遮盖个人路径与隐私提示词）
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请删除或遮盖日志与截图中的 **Windows 用户名、私人目录路径、个人提示词与私人图片**。
+  - type: dropdown
+    id: edition
+    attributes:
+      label: 使用版本与形态
+      options:
+        - V3.1.4 安装版 (Setup.exe)
+        - V3.1.4 免安装版 (Windows-x64.zip)
+        - V3.1.3 或更早版本
+        - 自行编译源码
+    validations:
+      required: true
+  - type: dropdown
+    id: deploy_mode
+    attributes:
+      label: 环境模式
+      options:
+        - 优先直接复用（复用本机已有 ComfyUI）
+        - 独立部署（画室私有 Engine）
+        - 尚未通过首次环境向导 / 安装阶段报错
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: 显卡、驱动与系统内存
+      description: 例如：RTX 3060 Laptop 6 GB / 驱动 560.94 (CUDA 12.6) / 32 GB 内存 / Windows 11 24H2
+      placeholder: 显卡型号 + 显存 + NVIDIA 驱动版本 + 系统内存 + Windows 版本
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤与实际表现
+      description: 说明操作步骤、界面提示文字，以及 Studio\runtime\ComfyUI.log 末尾的关键报错（注意脱敏）
+    validations:
+      required: true

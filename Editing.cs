@@ -89,7 +89,7 @@ internal sealed partial class Desk
             ImportFiles((string[])e.Data.GetData(DataFormats.FileDrop),index);
         };
         win.PreviewKeyDown += (s,e) => {
-            if (!ProOpen && !Busy && e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && !PasteAsText() && PasteReference())
+            if (!ProOpen && !Busy && e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && !KeepTextPaste() && PasteReference())
                 e.Handled = true;
         };
         SwitchMode(false);
@@ -225,6 +225,7 @@ internal sealed partial class Desk
     static Picture FromPixels(BitmapSource pixels, string path)
     {
         if (pixels==null || pixels.PixelWidth<1 || pixels.PixelHeight<1) throw new InvalidDataException("未读取到图片");
+        if ((long)pixels.PixelWidth * pixels.PixelHeight > 100000000L) throw new InvalidDataException("图片过大，请缩小后再添加");
         double aspect = (double)pixels.PixelWidth / pixels.PixelHeight;
         if (aspect > 8 || aspect < .125) throw new InvalidDataException("图片过长，请先裁剪到 8:1 以内");
         if (pixels.CanFreeze) pixels.Freeze();
@@ -282,10 +283,11 @@ internal sealed partial class Desk
     // A newer picture replaces an import that is still being decoded.
     void DropImport() { importTicket++; loadingRefs=false; }
 
-    static bool PasteAsText()
+    bool KeepTextPaste()
     {
         var box = Keyboard.FocusedElement as TextBox;
         if (box == null || box.IsReadOnly) return false;
+        if (box != Box("prompt")) return true;
         try { return Clipboard.ContainsText(); }
         catch (Exception) { return false; }
     }
@@ -338,14 +340,16 @@ internal sealed partial class Desk
                 ImportFiles((string[])data.GetData(DataFormats.FileDrop),-1);
                 return true;
             }
-            var png = data.GetDataPresent("PNG") ? data.GetData("PNG") as Stream : null;
-            if (png != null && png.CanRead && png.CanSeek && png.Length < 96L*1024*1024)
+            using (var png = data.GetDataPresent("PNG") ? data.GetData("PNG") as Stream : null)
             {
-                png.Position=0;
-                var frame=BitmapFrame.Create(png,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad);
-                DropImport();
-                AssignPictures(new[]{FromPixels(frame,null)},-1);
-                return true;
+                if (png != null && png.CanRead && png.CanSeek && png.Length < 96L*1024*1024)
+                {
+                    png.Position=0;
+                    var frame=BitmapFrame.Create(png,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad);
+                    DropImport();
+                    AssignPictures(new[]{FromPixels(frame,null)},-1);
+                    return true;
+                }
             }
             if (!data.GetDataPresent(DataFormats.Bitmap)) return false;
             BitmapSource pixels = data.GetData(DataFormats.Bitmap) as BitmapSource;

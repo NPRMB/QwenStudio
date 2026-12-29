@@ -1,30 +1,66 @@
 <div align="center">
 
-# 千问画室 · Qwen Studio
+<img src="docs/banner.png" width="100%" alt="千问画室 · Qwen Studio · 想象无界，创作自由。">
 
-**想象无界，创作自由。**
+**在自己的电脑上，把一句话画成一幅图。**
 
-Windows 桌面端本地生图与图片编辑 · NVIDIA 独显 · 18+ · 无审查版
+Windows 10 / 11 x64　·　NVIDIA 独显　·　中文界面　·　无审查版　·　18+
 
-[**下载 Windows 安装版**](https://github.com/NPRMB/QwenStudio/releases/download/v3.1.3/QwenStudio-3.1.3-Setup.exe)　·　[**免安装 ZIP**](https://github.com/NPRMB/QwenStudio/releases/download/v3.1.3/QwenStudio-3.1.3-Windows-x64.zip)　·　[版本说明与校验值](https://github.com/NPRMB/QwenStudio/releases/tag/v3.1.3)　·　[English](README_EN.md)
+<a href="https://github.com/NPRMB/QwenStudio/releases/download/v3.1.4/QwenStudio-3.1.4-Setup.exe"><img src="docs/setup.svg" width="28%" alt="下载 Windows 安装版"></a>　<a href="https://github.com/NPRMB/QwenStudio/releases/download/v3.1.4/QwenStudio-3.1.4-Windows-x64.zip"><img src="docs/portable.svg" width="28%" alt="下载免安装版"></a>　<a href="https://github.com/NPRMB/QwenStudio/releases/download/v3.1.4/QwenStudio-3.1.4-Source.zip"><img src="docs/source.svg" width="28%" alt="下载完整源码"></a>
 
-<img src="docs/screenshot-main.png" width="97%" alt="千问画室主界面，GTX 1070 生成 1024 × 1024 图片，用时 2 分 59 秒">
-
-<sub>GTX 1070 8 GB 实机截图，1024 × 1024，用时 02:59</sub>
-
-<img src="Scenes/mist.png" width="32%" alt="晨雾山川"><img src="Scenes/tide.png" width="32%" alt="海岛灯塔"><img src="Scenes/snow.png" width="32%" alt="雪夜小镇">
+[**V3.1.4 更新与校验值**](https://github.com/NPRMB/QwenStudio/releases/tag/v3.1.4)　 · 　[图文教程](docs/guide.md)　 · 　[七套主题](docs/gallery.md)　 · 　[English](README_EN.md)
 
 </div>
 
-**不必手动连接节点。** 输入描述生成图片，或加入一到两张参考图进行编辑。画室根据显卡、驱动和内存推荐本机方案，也可在专业模式调整采样参数。七套主题、三档动效，赞助完全自愿。
+千问画室将 **Qwen-Image 2.1 Turbo** 和 **ComfyUI** 放进一个 Windows 桌面窗口。输入一句描述生成图片，也可以拖入一到两张参考图继续修改。你不用自己连接节点，提示词和图片默认在本机处理。
 
-### 第一次使用
+> **首次下载**　普通用户选安装版即可。两个程序包都不包含模型、Python 和完整的 ComfyUI。新装建议预留 35 GB。已有环境可以直接复用，请只选择你信任的目录。
 
-1. 下载上方安装程序，或完整解压免安装包并启动 QwenDesk.exe。两者任选其一。
-2. 选择画室专用目录。已有可信的 ComfyUI 便携环境可优先复用，保留原目录。新装建议预留 35 GB。
-3. 确认向导的硬件推荐，只下载缺少的文件，等待校验和试跑。下次可直接启动画室。
+## 一头蓝鲸，从黄昏游到冬夜
 
-**发布状态**　V3.1.3 改进了断线重连、任务找回、大图载入和任务栏进度，详见 [升级报告](UPGRADE.md)，已由发布者实测通过。V3.1.2 已在 GTX 1070、RTX 4080 和 RTX 3060 笔记本上跑通，RTX 4060 笔记本仍在测试。安装、覆盖升级和卸载均已测试。其他配置请以向导试跑结果为准。安装程序未签名。请核对校验值，提前备份重要作品。[使用说明](README.txt) · [报告问题](https://github.com/NPRMB/QwenStudio/issues)
+![千问画室 V3.1.4 运行在 GTX 1070 上，海岛灯塔主题，蓝鲸从海湾上空经过](docs/tide.png)
+
+点 **继续编辑**，要求保留构图、改变天气和光线。下面两张图来自同一台 GTX 1070 8 GB 电脑，分辨率均为 768 × 768。
+
+| 01　文生图 · 海湾落日 | 02　图生图 · 蓝绿暮色 |
+|:---:|:---:|
+| ![云海、鲸和灯塔](docs/sunset.jpg) | ![同一构图的雪夜编辑](docs/winter.jpg) |
+| 一头巨大的蓝鲸在云海上空悠然游弋，夕阳为鲸鱼镀上金色轮廓。 | 保留蓝鲸、灯塔和村庄的位置，把黄昏换成冬夜，屋顶覆雪，窗户亮起暖光。 |
+
+画面保留了鲸、灯塔和帆船，天空转为蓝绿色。提示词里的积雪和月亮没有清晰出现。
+
+[完整提示词与操作步骤](docs/guide.md) · [查看原图和结果切换](docs/edit.gif) · [上一版实机案例](docs/screenshot-main.png)
+
+## 从第一次启动到专业设置
+
+| 按硬件推荐配置 | 双参考图 | 专业模式 |
+|:---:|:---:|:---:|
+| [![首次配置](docs/setup.jpg)](docs/setup.jpg) | [![双参考图](docs/two.jpg)](docs/two.jpg) | [![高级设置](docs/pro.png)](docs/pro.png) |
+| 根据显卡、驱动和内存选择运行包，扫描已有文件。 | 分别指定构图和配色参考，支持拖放和粘贴。 | 调整尺寸、步数、采样器、种子和批量张数。 |
+
+## 七套主题，随时切换
+
+<div align="center">
+
+[![七套主题实际窗口轮播](docs/themes.gif)](docs/gallery.md)
+
+[晨雾山川](docs/mist.jpg)　 [海岛灯塔](docs/tide.jpg)　 [深海潜航](docs/sea.jpg)　 [赤月灯影](docs/moon.jpg)　 [雪夜小镇](docs/snow-idle.jpg)　 [陶釉暖夜](docs/kiln.jpg)　 [经典墨色](docs/graphite.jpg)
+
+[查看全部高清截图及三档动效](docs/gallery.md)
+
+</div>
+
+## 第一次使用
+
+1. 运行安装程序，或完整解压免安装版并打开 `QwenDesk.exe`。使用前请阅读声明。程序未签名，请核对 [SHA-256 清单](https://github.com/NPRMB/QwenStudio/releases/download/v3.1.4/SHA256SUMS.txt)。
+2. 选择画室专用目录。复用本机 ComfyUI 时保留原目录，向导只列出还需下载的文件。
+3. 保留硬件推荐和试跑校准。完成后，在提示词框输入描述，按 `Ctrl + Enter` 生成。批量结果用 `←` / `→` 切换。
+
+**V3.1.4** 修复了强制停止后立即重新提交的状态冲突，改进断线取消和剪贴板粘贴，新增键盘翻页、编码检查与自动构建。 [升级说明](UPGRADE.md) · [使用手册](README.txt) · [报告问题](https://github.com/NPRMB/QwenStudio/issues/new/choose)
+
+[![Windows 构建与离线检查](https://github.com/NPRMB/QwenStudio/actions/workflows/build-test.yml/badge.svg)](https://github.com/NPRMB/QwenStudio/actions/workflows/build-test.yml)
+
+本次在本地通过 43 项离线检查，并从 V3.1.4 源码构建的 WPF 窗口采集演示。使用独立数据目录与本机模型。主题和编辑动图按实机截图顺序播放，省略了等待时间。横幅为单独制作的品牌插画。
 
 这是独立开发的非官方项目。MIT 许可适用于画室自身代码，模型和第三方依赖适用各自条款。模型仅限非商业研究与评估，商业使用需另行授权。[许可详情](NOTICE.txt)
 
@@ -34,16 +70,16 @@ Windows 桌面端本地生图与图片编辑 · NVIDIA 独显 · 18+ · 无审�
 
 Windows x64 / NVIDIA 独显专用的 WPF 本地生图前端和首次启动向导。界面、环境检测、安装编排、任务 API 客户端和资源管理代码在本目录。无需 Visual Studio，源码包不含本机配置、私有图片、权重、Python 或 ComfyUI 运行环境。
 
-## V3.1.3 发行文件
+## V3.1.4 发行文件
 
 | 文件 | 用途 |
 |---|---|
-| QwenStudio-3.1.3-Setup.exe | 中文安装向导、当前用户快捷方式、覆盖升级、Windows 卸载入口 |
-| QwenStudio-3.1.3-Windows-x64.zip | 解压后启动，保留原来的免安装环境向导 |
-| QwenStudio-3.1.3-Source.zip | 画室和安装器源码、素材、编译脚本、许可与开发交接 |
-| SHA256SUMS.txt | 三个发行文件的 SHA-256 |
+| [QwenStudio-3.1.4-Setup.exe](https://github.com/NPRMB/QwenStudio/releases/download/v3.1.4/QwenStudio-3.1.4-Setup.exe) | 中文安装向导、当前用户快捷方式、覆盖升级、Windows 卸载入口 |
+| [QwenStudio-3.1.4-Windows-x64.zip](https://github.com/NPRMB/QwenStudio/releases/download/v3.1.4/QwenStudio-3.1.4-Windows-x64.zip) | 解压后启动，保留原来的免安装环境向导 |
+| [QwenStudio-3.1.4-Source.zip](https://github.com/NPRMB/QwenStudio/releases/download/v3.1.4/QwenStudio-3.1.4-Source.zip) | 画室和安装器源码、素材、编译脚本、许可与开发交接 |
+| [SHA256SUMS.txt](https://github.com/NPRMB/QwenStudio/releases/download/v3.1.4/SHA256SUMS.txt) | 三个发行文件的 SHA-256 |
 
-同一轮完整发布使用同一个 QwenDesk.exe。两个版本都不含模型、Python 或完整 ComfyUI。来源和使用范围见 [组件说明](NOTICE.txt)。软件未签名，请核实发行来源。V3.1.2 的安装、升级、卸载和出图实测情况见上方发布状态。
+同一轮完整发布使用同一个 QwenDesk.exe。两个版本都不含模型、Python 或完整 ComfyUI。来源和使用范围见 [组件说明](NOTICE.txt)。软件未签名，请核实发行来源。本版尚未重新验证安装、升级和卸载。
 
 先退出旧画室。首次从免安装版迁移时，选择含 Studio 和 Config 的原数据根目录可沿用旧数据。另选空目录不会自动带入原设置和作品。安装版不需要再到向导内选安装位置。请勿同时用两种程序管理同一目录。
 

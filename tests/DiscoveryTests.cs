@@ -17,7 +17,7 @@ internal static partial class Smoke
     // No Python or ComfyUI process is started.
     static void ImportSmoke()
     {
-        string root=Path.Combine(StudioSetup.AppDir,"import-"+Guid.NewGuid().ToString("N"));
+        string root=Path.Combine(StudioSetup.AppDir,"i-"+Guid.NewGuid().ToString("N").Substring(0,8));
         var p=new Plan{EngineId="cu130",EncoderId="te8",ModelId="int8",
             Home=Path.Combine(root,"home"),Downloads=Path.Combine(root,"empty")};
         var source=Path.Combine(root,@"深层目录\portable");
@@ -101,7 +101,7 @@ internal static partial class Smoke
     }
     static void DiscoveryTests()
     {
-        var root=Path.Combine(StudioSetup.AppDir,"isolated-"+Guid.NewGuid().ToString("N"));
+        var root=Path.Combine(StudioSetup.AppDir,"d-"+Guid.NewGuid().ToString("N").Substring(0,8));
         var disks=new[]{root};
         var p=new Plan{EngineId="cu126",EncoderId="te8",ModelId="q4km",
             Home=Path.Combine(root,"home"),Downloads=Path.Combine(root,"Downloads")};

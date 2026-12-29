@@ -1,0 +1,41 @@
+name: Build & Smoke Test
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Windows x64 (.NET Framework 4.8)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build main desktop launcher
+        shell: powershell
+        run: .\build.ps1 -Destination ..\build-release
+
+      - name: Build installer helper
+        shell: powershell
+        run: .\build.ps1 -SetupHelper -Destination ..\build-helper
+
+      - name: Build and run offline smoke suite
+        shell: powershell
+        run: |
+          .\build.ps1 -Test -Destination ..\test-out
+          ..\test-out\QwenDesk.exe
+          if ($LASTEXITCODE -ne 0) { throw "Smoke suite failed with exit code $LASTEXITCODE" }
+
+      - name: Verify portable & source packaging
+        shell: powershell
+        run: |
+          .\release.ps1 -Target Portable -Destination ..\dist-ci
+          .\release.ps1 -Target Source -Destination ..\dist-ci
+          Get-Content -LiteralPath ..\dist-ci\SHA256SUMS.txt
