@@ -1,12 +1,32 @@
-﻿# 千问画室 V3.1.2 无审查版
+<div align="center">
 
-**本地生图 · 无审查版 / UNCENSORED · 18+**
+# 千问画室 · Qwen Studio
 
-想象无界，创作自由。Imagine Freely. Create Locally.
+**想象无界，创作自由。**
+
+Windows 桌面端本地生图与图片编辑 · NVIDIA 独显 · 18+ · 无审查版
+
+[**下载 Windows 安装版**](https://github.com/NPRMB/QwenStudio/releases/download/v3.1.2/QwenStudio-3.1.2-Setup.exe)　·　[**免安装 ZIP**](https://github.com/NPRMB/QwenStudio/releases/download/v3.1.2/QwenStudio-3.1.2-Windows-x64.zip)　·　[版本说明与校验值](https://github.com/NPRMB/QwenStudio/releases/tag/v3.1.2)　·　[English](README_EN.md)
+
+<img src="Scenes/mist.png" width="32%" alt="晨雾山川"><img src="Scenes/tide.png" width="32%" alt="海岛灯塔"><img src="Scenes/snow.png" width="32%" alt="雪夜小镇">
+
+</div>
+
+**不必手动连接节点。** 输入描述生成图片，或加入一到两张参考图进行编辑。画室根据显卡、驱动和内存推荐本机方案，也可在专业模式调整采样参数。七套主题、三档动效，赞助完全自愿。
+
+### 第一次使用
+
+1. 下载上方安装程序，或完整解压免安装包并启动 QwenDesk.exe。两者任选其一。
+2. 选择画室专用目录。已有可信的 ComfyUI 便携环境可优先复用，保留原目录。新装建议预留 35 GB。
+3. 确认向导的硬件推荐，只下载缺少的文件，等待校验和试跑。下次可直接启动画室。
+
+**发布状态**　V3.1.2 已编译，尚未完成本版实机测试。安装程序未签名。请核对校验值，提前备份重要作品。[使用说明](README.txt) · [报告问题](https://github.com/NPRMB/QwenStudio/issues)
+
+这是独立开发的非官方项目。MIT 许可适用于画室自身代码，模型和第三方依赖适用各自条款。模型仅限非商业研究与评估，商业使用需另行授权。[许可详情](NOTICE.txt)
 
 据[指定量化模型发布页](https://huggingface.co/abenzerps/Qwen-Image-2.1-Turbo-Quantized)，Qwen-Image 2.1 Turbo 原生支持无审查生图，未内置安全检查器或内容过滤器。画室也不额外过滤提示词或审核成图。请先阅读 [使用须知正文](Notice.cs) 和 [窗口中的范围说明](Notice.xaml)。本地勾选是自我声明，不进行身份核验。
 
-**首次接手请先读 [开发交接手册](HANDOFF.md)**。内含代码导航、设计取舍、历史问题、驱动兼容矩阵和发布步骤。Agent 入口见 [AGENTS.md](AGENTS.md)。安装器和发布流程见手册第 12 节，赞助页和社交链接见第 13 节。
+**首次接手请先读 [开发交接手册](HANDOFF.md)**。内含代码导航、设计取舍、历史问题、驱动兼容矩阵和发布步骤。Agent 入口见 [AGENTS.md](AGENTS.md)。安装器和发布流程见手册第 12 节，赞助页和社交链接见第 13、14 节。
 
 Windows x64 / NVIDIA 独显专用的 WPF 本地生图前端和首次启动向导。界面、环境检测、安装编排、任务 API 客户端和资源管理代码在本目录。无需 Visual Studio，源码包不含本机配置、私有图片、权重、Python 或 ComfyUI 运行环境。
 
