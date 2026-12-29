@@ -1,0 +1,132 @@
+﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="千问画室 · 支持开发者" WindowStyle="None" AllowsTransparency="True"
+ Width="584" Height="654" Background="Transparent" ResizeMode="NoResize"
+ WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
+ FontFamily="Microsoft YaHei UI" FontSize="14" TextOptions.TextFormattingMode="Display">
+ <Window.Resources>
+  <LinearGradientBrush x:Key="glassEdge" StartPoint="0.2,0" EndPoint="0.8,1">
+   <GradientStop Color="#E6FFFFFF" Offset="0"/><GradientStop Color="#40FFFFFF" Offset=".34"/>
+   <GradientStop Color="#14FFFFFF" Offset=".69"/><GradientStop Color="#95FFFFFF" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="glassLens" StartPoint=".15,0" EndPoint=".7,1">
+   <GradientStop Color="#80FFFFFF" Offset="0"/><GradientStop Color="#18FFFFFF" Offset=".42"/>
+   <GradientStop Color="#0FFFFFFF" Offset=".68"/><GradientStop Color="#4DFFFFFF" Offset="1"/>
+  </LinearGradientBrush>
+  <Style TargetType="TextBlock">
+   <Setter Property="Foreground" Value="{DynamicResource text}"/>
+   <Setter Property="TextAlignment" Value="Center"/>
+   <Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+  <Style TargetType="Button">
+   <Setter Property="Padding" Value="15,8"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="FontSize" Value="13"/>
+   <Setter Property="Background" Value="{DynamicResource field}"/>
+   <Setter Property="Foreground" Value="{DynamicResource text}"/>
+   <Setter Property="BorderBrush" Value="{StaticResource glassEdge}"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border Name="pill" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+              BorderThickness="1" CornerRadius="24" Padding="{TemplateBinding Padding}">
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="pill" Property="Opacity" Value=".86"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="pill" Property="BorderBrush" Value="{DynamicResource text}"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="pill" Property="Opacity" Value=".68"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style TargetType="Image">
+   <Setter Property="RenderOptions.BitmapScalingMode" Value="NearestNeighbor"/>
+   <Setter Property="SnapsToDevicePixels" Value="True"/>
+   <Setter Property="Stretch" Value="Uniform"/>
+   <Setter Property="Width" Value="184"/><Setter Property="Height" Value="184"/>
+  </Style>
+  <Style x:Key="card" TargetType="Border">
+   <Setter Property="Background" Value="{DynamicResource field}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource edge}"/>
+   <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="22"/>
+   <Setter Property="Padding" Value="11,11,11,14"/>
+  </Style>
+ </Window.Resources>
+ <Grid Margin="16" Name="sheet">
+  <Border Background="{DynamicResource pop}" CornerRadius="30">
+   <Border.Effect><DropShadowEffect Color="#071124" Opacity=".32" ShadowDepth="5" BlurRadius="18"/></Border.Effect>
+  </Border>
+  <Grid>
+   <Border Name="panorama" Height="228" VerticalAlignment="Top" CornerRadius="30,30,0,0" Background="{DynamicResource accentFill}">
+    <Border.OpacityMask>
+     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+      <GradientStop Color="#FFFFFFFF" Offset="0"/><GradientStop Color="#EEFFFFFF" Offset=".29"/>
+      <GradientStop Color="#32FFFFFF" Offset=".64"/><GradientStop Color="#00FFFFFF" Offset="1"/>
+     </LinearGradientBrush>
+    </Border.OpacityMask>
+   </Border>
+   <Border BorderBrush="{StaticResource glassEdge}" BorderThickness="1" CornerRadius="30" IsHitTestVisible="False"/>
+   <Grid Margin="15,12">
+    <Grid.RowDefinitions><RowDefinition Height="94"/><RowDefinition/><RowDefinition Height="66"/></Grid.RowDefinitions>
+    <Grid Name="handle" Background="Transparent">
+     <Grid Width="79" Height="79" VerticalAlignment="Center">
+      <Ellipse Fill="#43101A29" Stroke="{StaticResource glassEdge}" StrokeThickness="1.4"/>
+      <Ellipse Fill="{StaticResource glassLens}" Margin="2"/>
+      <Path Data="M15,22 C23,9 52,6 64,22" Stroke="#80FFFFFF" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <Path Name="heart" Width="36" Height="32" Stretch="Uniform" RenderTransformOrigin=".5,.5"
+            Data="M18,32 C15,29 0,19 0,10 C0,-1 12,-4 18,5 C24,-4 36,-1 36,10 C36,19 21,29 18,32 Z">
+       <Path.Fill>
+        <LinearGradientBrush StartPoint=".2,0" EndPoint=".72,1">
+         <GradientStop Offset="0" Color="#FFFFE8D1"/><GradientStop Offset=".5" Color="#FFFFA49A"/><GradientStop Offset="1" Color="#FFFB6487"/>
+        </LinearGradientBrush>
+       </Path.Fill>
+      </Path>
+     </Grid>
+     <Button Name="dismiss" Width="32" Height="32" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,5,2,0"
+       Background="#64121A2A" Padding="0" ToolTip="关闭 (Esc)" AutomationProperties.Name="关闭">
+      <Path Data="M0 0 L10 10 M10 0 L0 10" Stroke="White" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+     </Button>
+    </Grid>
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+     <StackPanel Margin="5,5">
+      <TextBlock FontWeight="Bold" FontSize="23" Text="谢谢你，让画室走得更远"/>
+      <TextBlock Margin="0,9,0,0" LineHeight="22" Text="如果画室帮你把想象变成了作品，欢迎请开发者喝杯咖啡。&#10;分享你的创作、告诉我哪里还可以改进，也是一份支持。"/>
+      <UniformGrid Columns="2" Margin="18,18,18,0">
+       <Border Style="{StaticResource card}" Margin="0,0,7,0">
+        <StackPanel>
+         <Border Background="White" CornerRadius="13" Padding="3"><Image Name="wechat" AutomationProperties.Name="微信支付收款码"/></Border>
+         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,11,0,0">
+          <Grid Width="21" Height="21">
+           <Ellipse Fill="#08B966" Width="16" Height="13" Margin="0,1,5,7"/>
+           <Ellipse Fill="#08B966" Stroke="{DynamicResource pop}" StrokeThickness="1" Width="14" Height="12" Margin="7,8,0,1"/>
+           <Path Fill="White" Data="M4,6 A1,1 0 1 0 6,6 A1,1 0 1 0 4,6 M10,6 A1,1 0 1 0 12,6 A1,1 0 1 0 10,6 M11,13 A.8,.8 0 1 0 12.6,13 A.8,.8 0 1 0 11,13 M15,13 A.8,.8 0 1 0 16.6,13 A.8,.8 0 1 0 15,13"/>
+          </Grid>
+          <TextBlock FontWeight="SemiBold" Margin="7,0,0,0" Text="微信支付"/>
+         </StackPanel>
+        </StackPanel>
+       </Border>
+       <Border Style="{StaticResource card}" Margin="7,0,0,0">
+        <StackPanel>
+         <Border Background="White" CornerRadius="13" Padding="3"><Image Name="alipay" AutomationProperties.Name="支付宝收款码"/></Border>
+         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,11,0,0">
+          <Border Background="#1677FF" CornerRadius="5" Width="20" Height="20">
+           <TextBlock Foreground="White" FontWeight="Bold" FontSize="14" Text="支"/>
+          </Border>
+          <TextBlock FontWeight="SemiBold" Margin="7,0,0,0" Text="支付宝"/>
+         </StackPanel>
+        </StackPanel>
+       </Border>
+      </UniformGrid>
+      <TextBlock Margin="0,16,0,0" Foreground="{DynamicResource mint}" FontWeight="SemiBold" Text="赞助随心，所有功能免费开放。"/>
+      <TextBlock Margin="0,6,0,0" Foreground="{DynamicResource dim}" FontSize="12" Text="请在支付应用中核对收款方后再确认。"/>
+      <WrapPanel Name="social" Visibility="Collapsed" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+     </StackPanel>
+    </ScrollViewer>
+    <Button Name="return" Grid.Row="2" Width="188" Height="42" Content="继续创作" FontWeight="Bold" FontSize="15"
+      Background="{DynamicResource primary}" Foreground="{DynamicResource onPrimary}"/>
+   </Grid>
+  </Grid>
+ </Grid>
+</Window>
