@@ -1,4 +1,4 @@
-﻿千问画室 V3.1.2 无审查版  |  Windows x64 · NVIDIA 独立显卡
+﻿千问画室 V3.1.3 无审查版  |  Windows x64 · NVIDIA 独立显卡
 
 想象无界，创作自由。  Imagine Freely. Create Locally.
 本地生图 · 无审查版（UNCENSORED） · 仅限年满 18 周岁的用户
@@ -11,7 +11,7 @@ Studio.notice 是本机确认记录，不要随软件转发。换设备、换用
   扫码前请核对支付应用显示的收款信息。画室不记录付款，按 Esc 即可返回。
 
 使用安装版
-  双击 QwenStudio-3.1.2-Setup.exe，按向导安装到本地可写的独立目录。无需手动解压。
+  双击 QwenStudio-3.1.3-Setup.exe，按向导安装到本地可写的独立目录。无需手动解压。
   本程序未签名。请从可信渠道获取并核对 SHA256SUMS.txt，不必关闭安全软件。
   首次安装优先寻找旧数据目录，其次优先推荐空间充足的非系统 SSD。
   从旧免安装版迁移时，退出原画室，选包含 Studio、Config 的数据根目录。不要选 Studio 子目录。

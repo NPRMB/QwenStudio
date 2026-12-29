@@ -18,9 +18,9 @@ using Map = System.Collections.Generic.Dictionary<string, object>;
 
 [assembly: AssemblyTitle("千问画室 · 无审查版")]
 [assembly: AssemblyProduct("千问画室 · 无审查版")]
-[assembly: AssemblyVersion("3.1.2.0")]
-[assembly: AssemblyFileVersion("3.1.2.0")]
-[assembly: AssemblyInformationalVersion("3.1.2")]
+[assembly: AssemblyVersion("3.1.3.0")]
+[assembly: AssemblyFileVersion("3.1.3.0")]
+[assembly: AssemblyInformationalVersion("3.1.3")]
 
 internal sealed partial class Desk : IDisposable
 {
@@ -171,6 +171,8 @@ internal sealed partial class Desk : IDisposable
         SetupProfessional();
         B("noticeBadge").Click+=delegate {ReviewNotice();};
         B("reviewNotice").Click+=delegate {ReviewNotice();};
+        SetupOutage();
+        SetupTaskbar();
         WireSupportButton();
         B("supportButton").Click+=delegate {ShowSupport();};
         B("supportButton").MouseEnter+=delegate {Heartbeat(At<FrameworkElement>("supportHeart"),false);};

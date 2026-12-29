@@ -169,6 +169,7 @@ internal static class StudioSetup
                 if(Ready(p,saved,out reason)&&!manual){
                     Active=p;FastDisk=saved.Disk!=null&&saved.Disk.IndexOf("NVMe",StringComparison.OrdinalIgnoreCase)>=0;
                     ApprovedFiles(p,saved);
+                    if(Installed)TidyShortcuts(Exe);
                     return true;
                 }
                 if(!new[]{512,768,1024,1536,2048}.Contains(p.Size))p.Size=Catalog.Recommend(rig).Size;
@@ -267,19 +268,44 @@ internal static class StudioSetup
     }
     static void CreateShortcut(string installed)
     {
-        string name=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"千问画室 V3.1.2.lnk");
+        string name=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"千问画室.lnk");
         dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
         dynamic link=shell.CreateShortcut(name);
         if(File.Exists(name) && !Same(link.TargetPath,installed)) {
-            name=Path.Combine(Path.GetDirectoryName(name),"千问画室 V3.1.2 ("+Active.Hardware.Fingerprint.Substring(0,8)+").lnk");
+            name=Path.Combine(Path.GetDirectoryName(name),"千问画室 ("+Active.Hardware.Fingerprint.Substring(0,8)+").lnk");
             link=shell.CreateShortcut(name);
             if(File.Exists(name)&&!Same(link.TargetPath,installed))throw new IOException();
         }
         link.TargetPath=installed;
         link.WorkingDirectory=Path.GetDirectoryName(installed);
         link.IconLocation=Path.Combine(Path.GetDirectoryName(installed),"QwenDesk.ico")+",0";
-        link.Description="千问画室 V3.1.2 无审查版 · 本地生成与图片编辑";
+        link.Description="千问画室 无审查版 · 本地生成与图片编辑";
         link.Save();
+        TidyShortcuts(installed);
+    }
+    // Remove versioned desktop icons left by earlier releases, only when they open this
+    // same installation and an unversioned icon for it is already present.
+    static void TidyShortcuts(string installed)
+    {
+        try{
+            string desktop=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            var old=Directory.GetFiles(desktop,"千问画室 V*.lnk").Where(f=>System.Text.RegularExpressions.Regex.IsMatch(
+                Path.GetFileName(f),@"^千问画室 V\d+(\.\d+)*( \([^)]*\))?\.lnk$")).ToArray();
+            if(old.Length==0)return;
+            dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+            bool current=false;
+            foreach(string file in new[]{"千问画室.lnk","千问画室 ("+Active.Hardware.Fingerprint.Substring(0,8)+").lnk"}){
+                string path=Path.Combine(desktop,file);
+                if(!File.Exists(path))continue;
+                string target=(string)shell.CreateShortcut(path).TargetPath;
+                if(!String.IsNullOrEmpty(target)&&Same(target,installed))current=true;
+            }
+            if(!current)return;
+            foreach(string file in old){
+                string target=(string)shell.CreateShortcut(file).TargetPath;
+                if(!String.IsNullOrEmpty(target)&&Same(target,installed))File.Delete(file);
+            }
+        }catch(Exception ex){Debug.WriteLine(ex.Message);}
     }
 }
 

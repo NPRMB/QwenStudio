@@ -66,11 +66,25 @@ internal sealed partial class Desk
         stage="等待执行…";
         actualSeed=firstSeed+ordinal;
         ClearDraft();
-        var response=json.Deserialize<Map>(await Post("prompt",Payload(runText,actualSeed,runImages)));
-        job=(string)response["prompt_id"];
+        // ComfyUI accepts a canonical UUID chosen by the client, so a lost response can be traced.
+        int run=runSerial;
+        string id=Guid.NewGuid().ToString();
+        bool lost=false;
+        try
+        {
+            var response=json.Deserialize<Map>(await Post("prompt",Payload(runText,actualSeed,runImages,id),30));
+            id=(string)response["prompt_id"];
+        }
+        catch(OperationCanceledException){lost=true;}
+        catch(System.Net.Http.HttpRequestException){lost=true;}
+        catch(IOException){lost=true;}
+        if(closing || run!=runSerial)return;
+        job=id;
+        confirming=lost;
+        idlePolls=0;
         Dive(0,true);
         pollDelay=0;
-        Say(stage);
+        Say(lost?"提交响应超时，正在核对任务，不会重复提交…":stage);
     }
     async void NextPicture()
     {
@@ -79,8 +93,9 @@ internal sealed partial class Desk
         ordinal++;
         Fill(0);
         Refresh();
+        int run=runSerial;
         try { await SubmitPicture(); }
-        catch(Exception ex){ Finish("后续任务提交失败，已保存 "+ordinal+" 张  ·  "+ex.Message,false); }
+        catch(Exception ex){ if(run==runSerial)Finish("后续任务提交失败，已保存 "+ordinal+" 张  ·  "+ex.Message,false); }
         finally { sending=false; if(!closing)Refresh(); }
     }
     void PictureReady(string path)

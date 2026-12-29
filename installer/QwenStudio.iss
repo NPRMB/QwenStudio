@@ -1,6 +1,6 @@
-﻿#define Ver "3.1.2"
+﻿#define Ver "3.1.3"
 #ifndef Payload
-  #define Payload "..\..\build\QwenStudio-3.1.2-Windows-x64"
+  #define Payload "..\..\build\QwenStudio-3.1.3-Windows-x64"
 #endif
 #ifndef Support
   #define Support "..\..\build\support"

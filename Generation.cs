@@ -16,7 +16,7 @@ internal sealed partial class Desk
     readonly string editable = ReadResource("workflow-ui.json");
     readonly HttpClient http = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false })
     {
-        BaseAddress = new Uri(StudioSetup.PortBase), Timeout = TimeSpan.FromSeconds(7)
+        BaseAddress = new Uri(StudioSetup.PortBase), Timeout = TimeSpan.FromSeconds(30)
     };
     readonly Stopwatch elapsed = new Stopwatch(), startup = new Stopwatch();
     LiveProgress live;
@@ -28,12 +28,21 @@ internal sealed partial class Desk
     static Map M(object x) { return (Map)x; }
     static Map Inputs(Map graph, string id) { return M(M(graph[id])["inputs"]); }
     static string Clock(TimeSpan time) { return ((int)time.TotalMinutes).ToString("00") + ":" + time.Seconds.ToString("00"); }
-    async Task<Map> Get(string path) { return json.Deserialize<Map>(await http.GetStringAsync(path)); }
+    async Task<Map> Get(string path)
+    {
+        using (var limit = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(7)))
+        using (var r = await http.GetAsync(path, limit.Token))
+        {
+            r.EnsureSuccessStatusCode();
+            return json.Deserialize<Map>(await r.Content.ReadAsStringAsync());
+        }
+    }
 
-    async Task<string> Post(string path, string body)
+    async Task<string> Post(string path, string body, int seconds = 7)
     {
         using (var data = new StringContent(body, Encoding.UTF8, "application/json"))
-        using (var r = await http.PostAsync(path, data))
+        using (var limit = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(seconds)))
+        using (var r = await http.PostAsync(path, data, limit.Token))
         {
             string result = await r.Content.ReadAsStringAsync();
             if (!r.IsSuccessStatusCode)
@@ -88,18 +97,20 @@ internal sealed partial class Desk
         B("logs").Visibility = failed && File.Exists(log) ? Visibility.Visible : Visibility.Collapsed;
         UpdatePager();
         B("advanced").IsEnabled=B("changeCustom").IsEnabled=!active;
-        B("generate").IsEnabled = online && !active && !closing;
+        B("generate").IsEnabled = online && !active && !closing && !loadingRefs;
         B("generate").Content = sending ? "正在提交…" : job != null ? (cancelling ? "正在取消…" : (Animate ? "生成中…" : "生成中   " + Clock(elapsed.Elapsed)))
-            : waiting ? "正在启动…" : editing ? "开始编辑" : "生成图片";
+            : waiting ? "正在启动…" : loadingRefs ? "正在读取图片…" : editing ? "开始编辑" : "生成图片";
         At<System.Windows.Controls.StackPanel>("modes").IsEnabled = !active && At<System.Windows.Controls.Grid>("zoom").Visibility != Visibility.Visible;
-        At<System.Windows.Controls.StackPanel>("refs").IsEnabled = !active;
+        At<System.Windows.Controls.StackPanel>("refs").IsEnabled = !active && !loadingRefs;
         B("again").IsEnabled = !active;
         At<System.Windows.Controls.CheckBox>("follow").IsEnabled = !active;
         At<System.Windows.Controls.Panel>("resolutions").IsEnabled = !active;
         At<System.Windows.Controls.Panel>("sizes").IsEnabled = !active;
         if(tune.Copies>1 && active) B("generate").Content=Convert.ToString(B("generate").Content)+"   "+(ordinal+1)+"/"+tune.Copies;
         B("cancel").Visibility = job != null ? Visibility.Visible : Visibility.Collapsed;
-        B("cancel").IsEnabled = online && !cancelling;
+        B("cancel").IsEnabled = !cancelling;
+        ShowOutage();
+        UpdateTaskbar();
         L("time").Text = waiting ? "启动  " + Clock(startup.Elapsed)
             : active ? "种子  " + actualSeed : elapsed.ElapsedMilliseconds > 0 ? "耗时  " + Clock(elapsed.Elapsed)
             : SamplingLabel();
@@ -109,10 +120,17 @@ internal sealed partial class Desk
     {
         if (closing) return;
         Refresh();
+        if (restartPending)
+        {
+            if (polling || sending || job != null) return;
+            restartPending = false;
+            Boot();
+            return;
+        }
         if (polling || failed) return;
         if (launched && !backend.Running)
         {
-            if (job != null) Finish("服务已退出，任务中断", false);
+            if (job != null || sending) Finish("服务已退出，任务中断", false);
             Fault("ComfyUI 已退出，请查看日志或重试");
             return;
         }
@@ -149,15 +167,18 @@ internal sealed partial class Desk
                 startup.Stop();
                 waiting = false;
                 online = true;
+                EndOutage();
                 Say(job != null ? stage : "准备就绪");
             }
             faults = 0;
             if (job != null)
             {
                 string id = job;
+                if (cancelPending) { cancelPending = false; await SendCancel(id); }
                 var history = await Get("history/" + id);
                 if (closing || job != id) return;
-                if (history.ContainsKey(id)) ReadResult(M(history[id]));
+                if (history.ContainsKey(id)) { confirming = false; ReadResult(M(history[id])); }
+                else if (confirming) await ConfirmJob(id);
                 else if (queue == 0 && elapsed.Elapsed.TotalSeconds > 2)
                 {
                     if (++idlePolls >= 3) Finish(cancelling ? "已取消" : "队列已清空，未找到结果", false);
@@ -171,23 +192,29 @@ internal sealed partial class Desk
             faults++;
             if (waiting && startup.Elapsed.TotalSeconds < 20 && faults < 6) return;
             if (online) { online = false; Say("服务连接中断，正在重连…"); }
+            if (sending || job != null)
+            {
+                // Keep the task while the process lives. Tick handles a dead process.
+                if (!outage.IsRunning) BeginOutage();
+                return;
+            }
             if (faults >= 4)
             {
-                if (job != null) Finish("连接超时，请检查输出目录", false);
                 Fault( "请检查端口 "+Backend.Port+" 和本机服务  ·  " + ex.Message);
             }
         }
         finally
         {
             polling = false;
-            pollDelay = online && job == null ? 3 : 1;
+            // Ticks are 500 ms. A lost connection with a task retries after about 1, 2, then 5 seconds.
+            pollDelay = online && job == null ? 3 : !online && job != null && faults > 1 ? (faults == 2 ? 3 : 9) : 1;
             if (!closing) Refresh();
         }
     }
 
     // Keep API node IDs stable for ComfyUI's cache. Include the editable graph
     // in PNG metadata so drag-and-drop reconstructs the actual prompt and seed.
-    string Payload(string text, long seed, string[] names = null)
+    string Payload(string text, long seed, string[] names = null, string id = null)
     {
         var graph = json.Deserialize<Map>(template);
         Inputs(graph,"4")["text"] = text;
@@ -209,7 +236,7 @@ internal sealed partial class Desk
         var extra=new Map {{"extra_pnginfo",new { workflow=workflow }}};
         if(tune.Preview) extra["preview_method"]="latent2rgb";
         return json.Serialize(new {
-            prompt = graph, client_id = clientId,
+            prompt_id = id, prompt = graph, client_id = clientId,
             extra_data = extra
         });
     }
@@ -230,6 +257,8 @@ internal sealed partial class Desk
         sending = true;
         cancelling = false;
         idlePolls = 0;
+        int run = ++runSerial;
+        confirming = cancelPending = taskError = false;
         elapsed.Restart();
         stage = "等待执行…";
         Fill(0);
@@ -243,13 +272,14 @@ internal sealed partial class Desk
                 Say("正在本机准备参考图…");
                 Picture[] pictures = refs[1]==null ? new[]{refs[0]} : new[]{refs[0],refs[1]};
                 names = await Task.Run(() => Array.ConvertAll(pictures,StageReference));
+                if (run != runSerial) return;
                 if (closing) return;
             }
             runImages=names;
             await SubmitPicture();
         }
-        catch (TaskCanceledException) { Finish("提交超时，请先核对队列再重试", false); }
-        catch (Exception ex) { Finish("提交失败  ·  " + ex.Message, false); }
+        catch (OperationCanceledException) { if (run == runSerial) Finish("提交已中止，请重试", false); }
+        catch (Exception ex) { if (run == runSerial) Finish("提交失败  ·  " + ex.Message, false); }
         finally { sending = false; if (!closing) Refresh(); }
     }
 
@@ -288,18 +318,16 @@ internal sealed partial class Desk
         string id = job;
         if (id == null || cancelling) return;
         cancelling = true;
+        if (!online)
+        {
+            cancelPending = true;
+            Say("已记录取消，恢复连接后立即执行…");
+            Refresh();
+            return;
+        }
         Say("正在取消本次任务…");
         Refresh();
-        try
-        {
-            await Post("queue", json.Serialize(new { delete = new[] { id } }));
-            if (job == id) await Post("interrupt", json.Serialize(new { prompt_id = id }));
-            pollDelay = 0;
-        }
-        catch (Exception ex)
-        {
-            if (job == id) { cancelling = false; Say("取消失败  ·  " + ex.Message); }
-        }
+        await SendCancel(id);
     }
 
     void ReadResult(Map record)
@@ -330,11 +358,23 @@ internal sealed partial class Desk
 
     void Finish(string message, bool ok)
     {
+        bool notify = !cancelling && !closing;
+        EndRun(message, ok);
+        taskError = notify && !ok && !win.IsActive;
+        UpdateTaskbar();
+        if (notify) FlashTaskbar();
+    }
+
+    void EndRun(string message, bool ok)
+    {
         job = null;
         sending = false;
         cancelling = false;
         ClearDraft();
         runText=null;runImages=null;
+        runSerial++;
+        confirming=cancelPending=false;
+        EndOutage();
         elapsed.Stop();
         Say(message);
         Fill(ok ? 1 : 0);

@@ -6,7 +6,7 @@
 
 Windows 桌面端本地生图与图片编辑 · NVIDIA 独显 · 18+ · 无审查版
 
-[**下载 Windows 安装版**](https://github.com/NPRMB/QwenStudio/releases/download/v3.1.2/QwenStudio-3.1.2-Setup.exe)　·　[**免安装 ZIP**](https://github.com/NPRMB/QwenStudio/releases/download/v3.1.2/QwenStudio-3.1.2-Windows-x64.zip)　·　[版本说明与校验值](https://github.com/NPRMB/QwenStudio/releases/tag/v3.1.2)　·　[English](README_EN.md)
+[**下载 Windows 安装版**](https://github.com/NPRMB/QwenStudio/releases/download/v3.1.3/QwenStudio-3.1.3-Setup.exe)　·　[**免安装 ZIP**](https://github.com/NPRMB/QwenStudio/releases/download/v3.1.3/QwenStudio-3.1.3-Windows-x64.zip)　·　[版本说明与校验值](https://github.com/NPRMB/QwenStudio/releases/tag/v3.1.3)　·　[English](README_EN.md)
 
 <img src="docs/screenshot-main.png" width="97%" alt="千问画室主界面，GTX 1070 生成 1024 × 1024 图片，用时 2 分 59 秒">
 
@@ -24,7 +24,7 @@ Windows 桌面端本地生图与图片编辑 · NVIDIA 独显 · 18+ · 无审�
 2. 选择画室专用目录。已有可信的 ComfyUI 便携环境可优先复用，保留原目录。新装建议预留 35 GB。
 3. 确认向导的硬件推荐，只下载缺少的文件，等待校验和试跑。下次可直接启动画室。
 
-**发布状态**　V3.1.2 已在 GTX 1070、RTX 4080 和 RTX 3060 笔记本上跑通，RTX 4060 笔记本仍在测试。安装、覆盖升级和卸载均已测试。其他配置请以向导试跑结果为准。安装程序未签名。请核对校验值，提前备份重要作品。[使用说明](README.txt) · [报告问题](https://github.com/NPRMB/QwenStudio/issues)
+**发布状态**　V3.1.3 改进了断线重连、任务找回、大图载入和任务栏进度，详见 [升级报告](UPGRADE.md)，已由发布者实测通过。V3.1.2 已在 GTX 1070、RTX 4080 和 RTX 3060 笔记本上跑通，RTX 4060 笔记本仍在测试。安装、覆盖升级和卸载均已测试。其他配置请以向导试跑结果为准。安装程序未签名。请核对校验值，提前备份重要作品。[使用说明](README.txt) · [报告问题](https://github.com/NPRMB/QwenStudio/issues)
 
 这是独立开发的非官方项目。MIT 许可适用于画室自身代码，模型和第三方依赖适用各自条款。模型仅限非商业研究与评估，商业使用需另行授权。[许可详情](NOTICE.txt)
 
@@ -34,16 +34,16 @@ Windows 桌面端本地生图与图片编辑 · NVIDIA 独显 · 18+ · 无审�
 
 Windows x64 / NVIDIA 独显专用的 WPF 本地生图前端和首次启动向导。界面、环境检测、安装编排、任务 API 客户端和资源管理代码在本目录。无需 Visual Studio，源码包不含本机配置、私有图片、权重、Python 或 ComfyUI 运行环境。
 
-## V3.1.2 发行文件
+## V3.1.3 发行文件
 
 | 文件 | 用途 |
 |---|---|
-| QwenStudio-3.1.2-Setup.exe | 中文安装向导、当前用户快捷方式、覆盖升级、Windows 卸载入口 |
-| QwenStudio-3.1.2-Windows-x64.zip | 解压后启动，保留原来的免安装环境向导 |
-| QwenStudio-3.1.2-Source.zip | 画室和安装器源码、素材、编译脚本、许可与开发交接 |
+| QwenStudio-3.1.3-Setup.exe | 中文安装向导、当前用户快捷方式、覆盖升级、Windows 卸载入口 |
+| QwenStudio-3.1.3-Windows-x64.zip | 解压后启动，保留原来的免安装环境向导 |
+| QwenStudio-3.1.3-Source.zip | 画室和安装器源码、素材、编译脚本、许可与开发交接 |
 | SHA256SUMS.txt | 三个发行文件的 SHA-256 |
 
-同一轮完整发布使用同一个 QwenDesk.exe。两个版本都不含模型、Python 或完整 ComfyUI。来源和使用范围见 [组件说明](NOTICE.txt)。软件未签名，请核实发行来源。当前版本已完成安装、升级、卸载和实际出图测试，已测显卡见上方发布状态。
+同一轮完整发布使用同一个 QwenDesk.exe。两个版本都不含模型、Python 或完整 ComfyUI。来源和使用范围见 [组件说明](NOTICE.txt)。软件未签名，请核实发行来源。V3.1.2 的安装、升级、卸载和出图实测情况见上方发布状态。
 
 先退出旧画室。首次从免安装版迁移时，选择含 Studio 和 Config 的原数据根目录可沿用旧数据。另选空目录不会自动带入原设置和作品。安装版不需要再到向导内选安装位置。请勿同时用两种程序管理同一目录。
 

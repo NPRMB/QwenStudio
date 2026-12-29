@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -15,7 +16,9 @@ internal sealed partial class Desk
     {
         public BitmapSource Pixels;
         public string PathOnDisk, Name;
-        public string Size { get { return Pixels.PixelWidth + " × " + Pixels.PixelHeight; } }
+        // Source dimensions of the file. Pixels may hold a smaller decoded copy.
+        public int SourceWidth, SourceHeight;
+        public string Size { get { return SourceWidth + " × " + SourceHeight; } }
     }
 
     readonly Picture[] refs = new Picture[2], results = new Picture[2];
@@ -24,7 +27,9 @@ internal sealed partial class Desk
     readonly Button[] removeButtons = new Button[2];
     readonly string[] prompts = { "", "" };
     readonly int[] quality = { 512, 768, 1024 };
-    bool editing, showingOriginal;
+    const int ReferenceEdge = 3072;
+    bool editing, showingOriginal, loadingRefs;
+    int importTicket;
     int level = StudioSetup.EditLevel;
     int Mode { get { return editing ? 1 : 0; } }
     bool AutoSize { get { return editing && tune.Width==0 && At<CheckBox>("follow").IsChecked == true; } }
@@ -47,6 +52,7 @@ internal sealed partial class Desk
         B("again").Click += delegate {
             var pic = results[Mode];
             if (Busy || pic == null) return;
+            DropImport();
             SwitchMode(true);
             refs[0] = pic;
             refs[1] = null;
@@ -83,7 +89,7 @@ internal sealed partial class Desk
             ImportFiles((string[])e.Data.GetData(DataFormats.FileDrop),index);
         };
         win.PreviewKeyDown += (s,e) => {
-            if (!ProOpen && !Busy && e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && PasteReference())
+            if (!ProOpen && !Busy && e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && !PasteAsText() && PasteReference())
                 e.Handled = true;
         };
         SwitchMode(false);
@@ -179,7 +185,7 @@ internal sealed partial class Desk
         int width=W, height=H;
         if (auto)
         {
-            double factor = refs[0] == null ? 1 : Math.Sqrt((double)refs[0].Pixels.PixelWidth / refs[0].Pixels.PixelHeight);
+            double factor = refs[0] == null ? 1 : Math.Sqrt((double)refs[0].SourceWidth / refs[0].SourceHeight);
             width = 32 * Math.Max(1, (int)Math.Round(Resolution * factor / 32));
             height = 32 * Math.Max(1, (int)Math.Round(Resolution / factor / 32));
         }
@@ -222,19 +228,20 @@ internal sealed partial class Desk
         double aspect = (double)pixels.PixelWidth / pixels.PixelHeight;
         if (aspect > 8 || aspect < .125) throw new InvalidDataException("图片过长，请先裁剪到 8:1 以内");
         if (pixels.CanFreeze) pixels.Freeze();
-        return new Picture { Pixels=pixels, Name=path==null?"剪贴板图片":Path.GetFileName(path), PathOnDisk=path };
+        return new Picture { Pixels=pixels, SourceWidth=pixels.PixelWidth, SourceHeight=pixels.PixelHeight, Name=path==null?"剪贴板图片":Path.GetFileName(path), PathOnDisk=path };
     }
 
     static Picture LoadReference(string path)
     {
         if (!File.Exists(path)) throw new FileNotFoundException("找不到图片");
         if (new FileInfo(path).Length > 96L*1024*1024) throw new InvalidDataException("请使用小于 96 MB 的图片");
-        int orientation = 1;
+        int orientation = 1, sourceW, sourceH;
         BitmapSource pixels;
         using (var stream = File.OpenRead(path))
         {
             var frame = BitmapDecoder.Create(stream,BitmapCreateOptions.DelayCreation,BitmapCacheOption.None).Frames[0];
-            if ((long)frame.PixelWidth * frame.PixelHeight > 100000000L) throw new InvalidDataException("图片过大，请缩小后再添加");
+            sourceW=frame.PixelWidth; sourceH=frame.PixelHeight;
+            if ((long)sourceW * sourceH > 100000000L) throw new InvalidDataException("图片过大，请缩小后再添加");
             try
             {
                 var meta = frame.Metadata as BitmapMetadata;
@@ -248,6 +255,11 @@ internal sealed partial class Desk
             bmp.BeginInit();
             bmp.CacheOption=BitmapCacheOption.OnLoad;
             bmp.StreamSource=s;
+            if (Math.Max(sourceW,sourceH) > ReferenceEdge)
+            {
+                if (sourceW >= sourceH) bmp.DecodePixelWidth=ReferenceEdge;
+                else bmp.DecodePixelHeight=ReferenceEdge;
+            }
             bmp.EndInit();
             pixels=bmp;
         }
@@ -257,20 +269,50 @@ internal sealed partial class Desk
         if (orientation==3) matrix.Rotate(180);
         if (orientation==6 || orientation==7) matrix.Rotate(90);
         if (orientation==8 || orientation==5) matrix.Rotate(270);
-        if (!matrix.IsIdentity) pixels=new TransformedBitmap(pixels,new MatrixTransform(matrix));
-        return FromPixels(pixels,path);
+        // Realize the rotation here as well, so the window thread only receives finished pixels.
+        if (!matrix.IsIdentity) pixels=new CachedBitmap(new TransformedBitmap(pixels,new MatrixTransform(matrix)),
+            BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad);
+        var picture=FromPixels(pixels,path);
+        bool turned=orientation>=5 && orientation<=8;
+        picture.SourceWidth=turned?sourceH:sourceW;
+        picture.SourceHeight=turned?sourceW:sourceH;
+        return picture;
     }
 
-    void ImportFiles(string[] files,int slot)
+    // A newer picture replaces an import that is still being decoded.
+    void DropImport() { importTicket++; loadingRefs=false; }
+
+    static bool PasteAsText()
+    {
+        var box = Keyboard.FocusedElement as TextBox;
+        if (box == null || box.IsReadOnly) return false;
+        try { return Clipboard.ContainsText(); }
+        catch (Exception) { return false; }
+    }
+
+    async void ImportFiles(string[] files,int slot)
     {
         if (Busy || files==null || files.Length==0) return;
         if (files.Length>2) { Say("最多添加两张图片，请选一张原图和一张参考图"); return; }
+        int ticket=++importTicket;
+        loadingRefs=true;
+        slotLabels[files.Length==2 || refs[0]==null || slot==0 ? 0 : 1].Text="正在读取…";
+        Say("正在读取图片…");
+        Refresh();
         try
         {
-            var pictures=Array.ConvertAll(files,LoadReference);
+            var pictures=await Task.Run(() => Array.ConvertAll(files,LoadReference));
+            if (closing || ticket!=importTicket) return;
             AssignPictures(pictures,slot);
         }
-        catch (Exception e) { Say("图片读取失败，请检查文件或转为 PNG / JPG  ·  "+e.Message); }
+        catch (Exception e)
+        {
+            if (!closing && ticket==importTicket) Say("图片读取失败，请检查文件或转为 PNG / JPG  ·  "+e.Message);
+        }
+        finally
+        {
+            if (!closing && ticket==importTicket) { loadingRefs=false; RedrawSlots(); Refresh(); }
+        }
     }
 
     void AssignPictures(Picture[] pictures,int slot)
@@ -301,6 +343,7 @@ internal sealed partial class Desk
             {
                 png.Position=0;
                 var frame=BitmapFrame.Create(png,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad);
+                DropImport();
                 AssignPictures(new[]{FromPixels(frame,null)},-1);
                 return true;
             }
@@ -310,6 +353,7 @@ internal sealed partial class Desk
             // Windows clipboard DIBs often have undefined alpha, including on screenshots.
             if (pixels.Format == PixelFormats.Bgra32 || pixels.Format == PixelFormats.Pbgra32)
                 pixels = new FormatConvertedBitmap(pixels, PixelFormats.Bgr32, null, 0);
+            DropImport();
             AssignPictures(new[]{FromPixels(pixels,null)},-1);
             return true;
         }
@@ -347,7 +391,7 @@ internal sealed partial class Desk
         if (referencesClosed) throw new OperationCanceledException();
         var encoder = new PngBitmapEncoder();
         BitmapSource src = pic.Pixels;
-        double scale=Math.Min(1,3072.0/Math.Max(src.PixelWidth,src.PixelHeight));
+        double scale=Math.Min(1,(double)ReferenceEdge/Math.Max(src.PixelWidth,src.PixelHeight));
         if (scale<1) src=new TransformedBitmap(src,new ScaleTransform(scale,scale));
         encoder.Frames.Add(BitmapFrame.Create(src,null,null,null));
         using (var bytes = new MemoryStream())

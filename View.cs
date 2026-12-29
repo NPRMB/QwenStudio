@@ -94,12 +94,12 @@ internal sealed partial class Desk
     void DisplayMemory(string name, double free, double total)
     {
         double used = Math.Max(0, total - free);
-        L("gpu").Text = name + "     ·     可用显存  " + free.ToString("0.0") + " / " + total.ToString("0.#") + " GB";
+        L("gpu").Text = name + "     ·     显存 已用  " + used.ToString("0.0") + " / " + total.ToString("0.#") + " GB";
         L("queueText").Text = "队列  " + queue;
         var rail = At<Border>("vramRail");
         rail.Visibility = total > 0 ? Visibility.Visible : Visibility.Collapsed;
-        rail.ToolTip = "已用显存 " + used.ToString("0.0") + " GB";
-        At<Border>("vram").Width = total > 0 ? rail.Width * Math.Max(0, Math.Min(1,free / total)) : 0;
-        At<Border>("vram").SetResourceReference(Border.BackgroundProperty,free < 1 ? "warning" : "mint");
+        rail.ToolTip = "显存 已用 " + used.ToString("0.0") + " GB，可用 " + free.ToString("0.0") + " GB";
+        At<Border>("vram").Width = total > 0 ? rail.Width * Math.Max(0, Math.Min(1,used / total)) : 0;
+        At<Border>("vram").SetResourceReference(Border.BackgroundProperty,free < 1 && !WorkActive ? "warning" : "mint");
     }
 }

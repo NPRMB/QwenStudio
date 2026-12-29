@@ -5,7 +5,7 @@ param(
  [string]$Destination=(Join-Path $PSScriptRoot '..\dist')
 )
 $ErrorActionPreference='Stop'
-$version='3.1.2'
+$version='3.1.3'
 $stem="QwenStudio-$version"
 $src=(Resolve-Path -LiteralPath $PSScriptRoot).Path
 $work=Join-Path (Split-Path $src) ('build\release-'+[Guid]::NewGuid().ToString('N').Substring(0,8))
@@ -17,7 +17,7 @@ function Write-StudioZip([string]$Folder,[string]$Name) {
     $zip=Join-Path $dist $Name
     $temp=$zip+'.'+[guid]::NewGuid().ToString('N')+'.tmp'
     [IO.Compression.ZipFile]::CreateFromDirectory($Folder,$temp,[IO.Compression.CompressionLevel]::Optimal,$true)
-    if(Test-Path -LiteralPath $zip){[IO.File]::Replace($temp,$zip,$null)}else{[IO.File]::Move($temp,$zip)}
+    if(Test-Path -LiteralPath $zip){[IO.File]::Replace($temp,$zip,[NullString]::Value)}else{[IO.File]::Move($temp,$zip)}
 }
 function New-SetupCover([string]$File) {
     Add-Type -AssemblyName System.Drawing
