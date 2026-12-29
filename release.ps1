@@ -1,4 +1,4 @@
-﻿# Windows PowerShell 5.1 / PowerShell 7. Only builds artifacts.
+# Windows PowerShell 5.1 / PowerShell 7. Only builds artifacts.
 param(
  [ValidateSet('All','Portable','Setup','Source')][string]$Target='All',
  [string]$ISCC=$env:ISCC,
@@ -65,7 +65,7 @@ if($Target -in 'All','Source'){
     $files=@(Get-ChildItem -LiteralPath $src -File |Where-Object {$_.Extension -in '.cs','.md','.ps1','.xaml','.txt','.ico' -or $_.Name -in 'workflow.json','workflow-ui.json'})
     $files+=@(Get-Item -LiteralPath (Join-Path $src '.gitignore') -Force)
     $files=@($files|Sort-Object FullName -Unique)
-    foreach($filter in 'Support\wechat.png','Support\alipay.png','Support\links.json','installer\*.cs','installer\*.txt','installer\*.isl','installer\*.iss','installer\*.md','Scenes\*.png','tools\7zr.exe','tools\wheels\*.whl','tests\*.cs'){
+    foreach($filter in 'Support\wechat.png','Support\alipay.png','Support\links.json','installer\*.cs','installer\*.txt','installer\*.isl','installer\*.iss','installer\*.md','Scenes\*.png','docs\*.png','tools\7zr.exe','tools\wheels\*.whl','tests\*.cs'){
         $files+=@(Get-ChildItem -Path (Join-Path $src $filter) -File)
     }
     foreach($f in $files){

@@ -15,7 +15,9 @@ The app adds no prompt or output moderation. Use material you have permission to
 3. The wizard checks common locations, then scans local fixed drives for missing files. You can stop the search. Only approve an existing runtime if you trust its Python interpreter and code.
 4. Download missing components through the wizard. Keep the originals in place if using a shared runtime. Run calibration to choose an image size.
 
-The app ships without weights or a full Python or ComfyUI environment. Local inference uses a dedicated loopback service. **Version 3.1.2 has been built but has not undergone a full installation, upgrade, removal or inference test.**
+The app ships without weights or a full Python or ComfyUI environment. Local inference uses a dedicated loopback service. **Version 3.1.2 has been tested by the developer and friends on a GTX 1070, an RTX 4080 and an RTX 3060 Laptop GPU. RTX 4060 Laptop testing is in progress. Installation, upgrade and removal have also been tested.**
+
+![Qwen Studio main window on a GTX 1070, 1024 × 1024 image generated in 2 min 59 s](docs/screenshot-main.png)
 
 ## Development
 
