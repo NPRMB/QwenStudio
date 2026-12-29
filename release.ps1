@@ -1,4 +1,4 @@
-# Windows PowerShell 5.1 / PowerShell 7. Only builds artifacts.
+﻿# Windows PowerShell 5.1 / PowerShell 7. Only builds artifacts.
 param(
  [ValidateSet('All','Portable','Setup','Source')][string]$Target='All',
  [string]$ISCC=$env:ISCC,
