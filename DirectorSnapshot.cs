@@ -261,12 +261,26 @@ internal static class DirectorSnapshot
         return Convert.ToString(val, CultureInfo.InvariantCulture) ?? "";
     }
 
-    public static void WriteExportJson(string destinationPath, IList<RequestRecord> records)
+    public static void WriteExportJson(string destinationPath, IList<RequestRecord> records, bool privacy = false)
     {
         if (string.IsNullOrWhiteSpace(destinationPath))
             throw new ArgumentException("导出路径不能为空。", "destinationPath");
 
         Dictionary<string, object> exportObj = BuildSanitizedExport(records);
+        if (privacy)
+        {
+            foreach (var item in (List<Dictionary<string,object>>)exportObj["requests"])
+            {
+                item.Remove("settings");
+                item.Remove("model");
+                item.Remove("source");
+                item.Remove("route");
+                ((Dictionary<string,object>)item["metrics"]).Remove("finishReason");
+                var body = (Dictionary<string,object>)item["body"];
+                body.Remove("messages");
+                body.Remove("model");
+            }
+        }
         var ser = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         string compact = ser.Serialize(exportObj);
         string pretty = PrettyFormatJson(compact);

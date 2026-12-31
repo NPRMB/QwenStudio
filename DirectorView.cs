@@ -232,7 +232,7 @@ internal sealed partial class Desk
     bool applyingProgrammaticPrompt;
     bool directorDiskInitialized;
     bool syncingDirectorUi;
-    bool narrowDirectorControlsOpen = true;
+    bool narrowDirectorControlsOpen;
     bool userPinnedFeedBottom = true;
     bool inlinePolishActive;
     bool directorOpActive;
@@ -264,7 +264,7 @@ internal sealed partial class Desk
     {
         get
         {
-            if (inlinePolishActive || directorOpActive) return true;
+            if (inlinePolishActive || directorOpActive || installingRuntime) return true;
             if (coordinator == null) return false;
             var ts = coordinator.TextState;
             return ts == TextEngineState.Loading || ts == TextEngineState.Generating
@@ -302,6 +302,7 @@ internal sealed partial class Desk
 
     TextEnvironmentScan GetCachedOrQuickAssets()
     {
+        if (!directorSettings.Enabled) return null;
         if (cachedTextScan != null) return cachedTextScan;
         string homePath = StudioSetup.Active != null ? StudioSetup.Home : "";
         string dl = StudioSetup.Active != null ? (StudioSetup.Active.Downloads ?? "") : "";
@@ -324,6 +325,7 @@ internal sealed partial class Desk
         directorSettings = DirectorSettings.Load(configDir);
         promptCatalog = new PromptCatalog(string.IsNullOrEmpty(configDir) ? "" : Path.Combine(configDir, "DirectorPresets"));
         secretStore = new SecretStore(configDir);
+        secretStore.Bind(RemoteOpenAiClient.Endpoint(directorSettings.OnlineBaseUrl));
         directorSession = new DirectorSession();
         directorSession.ApplyDefaultsFromSettings(directorSettings);
 
@@ -344,6 +346,7 @@ internal sealed partial class Desk
         if (B("aiPolish") != null) B("aiPolish").Click += delegate { RunInlinePolish(false); };
         if (B("openDirector") != null) B("openDirector").Click += delegate { OpenDirector(false); };
         if (B("aiProviderPill") != null) B("aiProviderPill").Click += delegate { OpenDirector(true); };
+        B("polishContinue").Click += delegate { if (CanContinuePolish) RunInlinePolish(true,true); };
         if (B("polishStop") != null) B("polishStop").Click += delegate { CancelActiveTextUi(); };
         if (B("polishDismiss") != null) B("polishDismiss").Click += delegate { DismissPolishCard(); };
         if (B("polishRestore") != null) B("polishRestore").Click += delegate { RestorePreApplyPrompt(); };
@@ -352,7 +355,8 @@ internal sealed partial class Desk
         if (B("polishToDirector") != null) B("polishToDirector").Click += delegate { SendPolishToDirector(); };
         if (B("polishApply") != null) B("polishApply").Click += delegate { ApplyPolishCandidate(); };
 
-        // Wire V3.2.0 beta2 upgrade first-run optional onboarding overlay
+        // Wire V3.2.0 beta3 upgrade first-run optional onboarding overlay
+        B("onboardTeach").Click += delegate { ShowFeatureGuide(); };
         if (B("onboardCloseBtn") != null) B("onboardCloseBtn").Click += delegate { DismissOnboarding(true); };
         if (B("onboardSkipBtn") != null) B("onboardSkipBtn").Click += delegate { DismissOnboarding(true); };
         if (B("onboardLocalBtn") != null) B("onboardLocalBtn").Click += delegate { CompleteOnboardingLocal(); };
@@ -361,13 +365,13 @@ internal sealed partial class Desk
         if (B("onboardBrowseBtn") != null) B("onboardBrowseBtn").Click += delegate { BrowseOnboardingFolder(); };
         if (B("onboardRescanBtn") != null) B("onboardRescanBtn").Click += delegate { BackgroundQuickProbeTextAssets(); };
 
-        // Wire V3.2.0 beta2 feature guide overlay (Theme menu + Director top bar)
+        // Wire V3.2.0 beta3 feature guide overlay (Theme menu + Director top bar)
         if (B("featureGuideBtn") != null) B("featureGuideBtn").Click += delegate { HideMenus(); ShowFeatureGuide(); };
         if (B("guideCloseBtn") != null) B("guideCloseBtn").Click += delegate { CloseFeatureGuide(); };
         if (B("guideOkBtn") != null) B("guideOkBtn").Click += delegate { CloseFeatureGuide(); };
         if (B("guideOpenDirectorBtn") != null) B("guideOpenDirectorBtn").Click += delegate {
             CloseFeatureGuide();
-            if (!DirectorOpen) OpenDirector(false);
+            if (!DirectorOpen && !OnboardingOpen) OpenDirector(false);
         };
         if (featureGuideOverlay != null)
         {
@@ -447,7 +451,8 @@ internal sealed partial class Desk
         EnsureDirectorInitializedOnDisk();
         if (directorSettings != null && !directorSettings.OnboardingCompleted)
             ShowDirectorOnboarding();
-        BackgroundQuickProbeTextAssets();
+        if (directorSettings.Enabled && !IsRemoteProvider()) BackgroundQuickProbeTextAssets();
+        if (directorSettings.OnboardingCompleted && !directorSettings.TutorialSeen && directorSettings.Enabled) ShowFeatureGuide();
     }
 
     void ShowDirectorOnboarding()
@@ -456,6 +461,7 @@ internal sealed partial class Desk
         HideMenus();
         if (At<Grid>("zoom").Visibility == Visibility.Visible) Expand(false);
         onboardingOverlay.Visibility = Visibility.Visible;
+        if (!directorSettings.Enabled) BackgroundQuickProbeTextAssets();
         UpdateOnboardingScanUI();
         if (Animate) Reveal(onboardingOverlay);
         SetAmbient();
@@ -467,7 +473,9 @@ internal sealed partial class Desk
         HideMenus();
         if (At<Grid>("zoom").Visibility == Visibility.Visible) Expand(false);
         var openDirBtn = B("guideOpenDirectorBtn");
-        if (openDirBtn != null) openDirBtn.Visibility = DirectorOpen ? Visibility.Collapsed : Visibility.Visible;
+        if (openDirBtn != null) openDirBtn.Visibility = DirectorOpen || OnboardingOpen ? Visibility.Collapsed : Visibility.Visible;
+        directorSettings.TutorialSeen = true;
+        SaveDirectorSettingsQuietly();
         var scroll = At<ScrollViewer>("guideScroll");
         if (scroll != null) scroll.ScrollToHome();
         featureGuideOverlay.Visibility = Visibility.Visible;
@@ -499,7 +507,7 @@ internal sealed partial class Desk
             return;
         }
 
-        bool ready = scan.WeightsReady && scan.AnyRuntimeReady;
+        bool ready = LocalReady(scan);
         if (ready)
         {
             string originLabel = scan.Origin == AssetOriginKind.AppOwned ? "画室目录" : "外部原位复用 · 0 B 复制";
@@ -509,7 +517,7 @@ internal sealed partial class Desk
             sb.Append("模型目录：").Append(string.IsNullOrWhiteSpace(scan.ModelsRoot) ? "已就绪" : scan.ModelsRoot);
             sb.Append("\n运行库：").Append(string.IsNullOrWhiteSpace(scan.RuntimeRoot) ? "已就绪" : scan.RuntimeRoot);
             sb.Append("   ·   已复用 ").Append(FormatHumanBytes(scan.ReusedBytes)).Append("，需下载 0 B");
-            if (!scan.RepairReady) sb.Append("\n提示：未检测到 Repair LoRA（可选，默认关闭时仍可运行）。");
+            if (!scan.RepairReady) sb.Append("\nRepair LoRA 已关闭。");
             detail.Text = sb.ToString();
             localBtn.Content = "一键复用并启用";
         }
@@ -520,10 +528,12 @@ internal sealed partial class Desk
             var sb = new StringBuilder();
             sb.Append("已复用：").Append(FormatHumanBytes(scan.ReusedBytes));
             sb.Append("  ·  还需下载：").Append(FormatHumanBytes(scan.NeedDownloadBytes));
-            if (!string.IsNullOrWhiteSpace(scan.PairingWarning))
+            if (scan.WeightsReady && !scan.RepairReady && directorSettings.RepairLora)
+                sb.Append("\n默认启用 Repair LoRA。请补齐文件或在高级设置关闭修复。");
+            else if (!string.IsNullOrWhiteSpace(scan.PairingWarning))
                 sb.Append("\n提示：").Append(scan.PairingWarning);
             else
-                sb.Append("\n可点击「复制下载链接」用外部下载器下到同一文件夹，再点「选择已有目录」识别；或直接改用在线兼容 API。");
+                sb.Append("\n下载后在高级设置选择运行库目录。ZIP 可在高级设置中校验部署。");
             detail.Text = sb.ToString();
             localBtn.Content = "进入本地配置";
         }
@@ -544,6 +554,10 @@ internal sealed partial class Desk
         if (onboardingOverlay != null) onboardingOverlay.Visibility = Visibility.Collapsed;
         if (persist && directorSettings != null)
         {
+            ++scanTicket;
+            cachedTextScan = null;
+            directorSettings.Enabled = false;
+            directorSettings.TutorialSeen = true;
             directorSettings.OnboardingCompleted = true;
             SaveDirectorSettingsQuietly();
             Say("已跳过文字助手引导 · 随时可点击提示词框底部的「AI 润色」或「视觉导演」开启");
@@ -555,6 +569,7 @@ internal sealed partial class Desk
     void CompleteOnboardingLocal()
     {
         if (directorSettings == null) return;
+        ++scanTicket;
         string homePath = StudioSetup.Active != null ? StudioSetup.Home : "";
         string appTextEngine = string.IsNullOrWhiteSpace(homePath) ? "" : Path.Combine(homePath, "TextEngine");
         TextEnvironmentScan scan = cachedTextScan;
@@ -571,6 +586,7 @@ internal sealed partial class Desk
                 directorSettings.RuntimeOrigin = IsUnderDirectory(scan.RuntimeRoot, appTextEngine) ? "app_owned" : "external";
             }
         }
+        bool teach = !directorSettings.Enabled || !directorSettings.TutorialSeen;
         directorSettings.Provider = "local";
         directorSettings.Enabled = true;
         directorSettings.OnboardingCompleted = true;
@@ -580,7 +596,7 @@ internal sealed partial class Desk
         UpdateDirectorStatusUI();
         SetAmbient();
 
-        if (scan != null && scan.WeightsReady && scan.AnyRuntimeReady)
+        if (LocalReady(scan))
         {
             Say("AI 视觉导演已就绪（本地 Qwen4 原位复用 · 0 B 复制）");
         }
@@ -589,12 +605,15 @@ internal sealed partial class Desk
             OpenDirector(true);
             ShowDirectorBanner("请定位或下载 Qwen4 权重与 llama.cpp 运行包，或切换到在线兼容 API。", false);
         }
+    if (teach) ShowFeatureGuide();
     }
 
     void CompleteOnboardingOnline()
     {
         if (directorSettings != null)
         {
+            if (!directorSettings.Enabled) directorSettings.TutorialSeen = false;
+            directorSettings.Enabled = true;
             directorSettings.OnboardingCompleted = true;
             SaveDirectorSettingsQuietly();
         }
@@ -602,6 +621,7 @@ internal sealed partial class Desk
         SetAmbient();
         OpenDirector(true);
         SwitchProvider(true);
+        if (!directorSettings.TutorialSeen) ShowFeatureGuide();
     }
 
     async void BrowseOnboardingFolder()
@@ -622,8 +642,9 @@ internal sealed partial class Desk
             if (L("onboardScanTitle") != null) L("onboardScanTitle").Text = "正在扫描所选目录…";
             string homePath = StudioSetup.Home;
             string dl = StudioSetup.Active.Downloads ?? "";
-            var scan = await Task.Run(() => TextAssets.ProbeQuick(homePath, dl, picked, picked));
-            if (closing) return;
+            int ticket = ++scanTicket;
+            var scan = await ScanPickedAsync(picked, homePath, dl);
+            if (closing || ticket != scanTicket || !OnboardingOpen) return;
             cachedTextScan = scan;
             UpdateOnboardingScanUI();
             UpdateDirectorStatusUI();
@@ -653,13 +674,14 @@ internal sealed partial class Desk
             string dl = StudioSetup.Active.Downloads ?? "";
             string mRoot = directorSettings.ModelsRoot ?? "";
             string rRoot = directorSettings.RuntimeRoot ?? "";
+            int ticket = ++scanTicket;
             var scan = await Task.Run(() => TextAssets.ProbeQuick(homePath, dl, mRoot, rRoot));
-            if (closing) return;
+            if (closing || ticket != scanTicket || (!directorSettings.Enabled && !OnboardingOpen)) return;
             cachedTextScan = scan;
 
             // Auto-adopt External ready models only when onboarding is already completed;
             // during first-run upgrade onboarding, display detected paths in the card for explicit 1-click confirmation.
-            if (directorSettings.OnboardingCompleted)
+            if (directorSettings.Enabled && directorSettings.OnboardingCompleted)
             {
                 if (scan != null && scan.WeightsReady && string.IsNullOrWhiteSpace(directorSettings.ModelsRoot) && !string.IsNullOrWhiteSpace(scan.ModelsRoot))
                 {
@@ -738,7 +760,9 @@ internal sealed partial class Desk
             {
                 directorSession.SetCustomLength(parsed);
                 UpdateSliderReadouts();
+                ShowDirectorBanner("",false);
             }
+            else ShowDirectorBanner("自定义长度必须为 1–2000。",true);
         };
         DB("dirCustomLengthClear").Click += delegate {
             directorSession.SetCustomLength(0);
@@ -802,6 +826,24 @@ internal sealed partial class Desk
         // L3 Provider Switch
         DB("dirProvLocal").Click += delegate { SwitchProvider(false); };
         DB("dirProvRemote").Click += delegate { SwitchProvider(true); };
+        DB("dirDisable").Click += delegate {
+            if (TextWorking) return;
+            DismissPolishCard();
+            Array.Clear(polishCards,0,polishCards.Length);
+            directorSettings.Enabled = false;
+            directorSettings.TutorialSeen = true;
+            directorSettings.OnboardingCompleted = true;
+            SaveDirectorSettingsQuietly();
+            ++scanTicket;
+            cachedTextScan = null;
+            CloseDirector();
+            coordinator.UnloadLocalTextAsync("禁用助手").ContinueWith(t => { var ignored = t.Exception; },TaskContinuationOptions.OnlyOnFaulted);
+            UpdateDirectorStatusUI();
+            Say("文字助手已关闭，点击视觉导演可重新启用");
+        };
+        DB("dirApprove").Click += delegate { CommitRemoteSettingsFromUi(); ApproveEndpoint(); };
+        DB("dirInstallZip").Click += delegate { InstallRuntimeZips(); };
+        DB("dirRuntimeFolder").Click += delegate { BrowseAndScanLocalModels(true); };
 
         // L3 Local Assets & Runtime
         DB("dirConfigureLocalBtn").Click += delegate { BrowseAndScanLocalModels(); };
@@ -863,9 +905,14 @@ internal sealed partial class Desk
             if (syncingDirectorUi) return;
             string k = keyBox.Password ?? "";
             secretStore.SetSessionKey(k);
-            if (D<CheckBox>("dirOnlineRememberCheck").IsChecked == true && !string.IsNullOrWhiteSpace(k))
+            if (D<CheckBox>("dirOnlineRememberCheck").IsChecked == true)
             {
-                try { secretStore.SavePersistedKey(k); } catch (Exception) { }
+                try
+                {
+                    if (String.IsNullOrWhiteSpace(k)) secretStore.ClearAllKeys();
+                    else secretStore.SavePersistedKey(k);
+                }
+                catch (Exception) { DL("dirOnlineStatusText").Text = "保存密钥失败，请检查本机配置目录。"; }
             }
             UpdateDirectorStatusUI();
         };
@@ -956,11 +1003,12 @@ internal sealed partial class Desk
         DB("dirCompareSysBtn").Click += delegate { RunDirectorCompare("系统"); };
         DB("dirClearProposalBtn").Click += delegate {
             directorSession.ClearSelectedProposal();
-            SyncStateChips();
+            SyncDirectorControlsFromSession();
             RebuildDirectorFeed();
         };
         DB("dirUnconfirmBtn").Click += delegate {
             directorSession.Unconfirm();
+            RebuildDirectorFeed();
             SyncStateChips();
             UpdateDirectorActionStates();
         };
@@ -994,7 +1042,12 @@ internal sealed partial class Desk
         DB("dirContinueBtn").Click += delegate { SendDirectorTurn(DirectorActionKind.ManualContinue, false); };
         DB("dirConfirmBtn").Click += delegate { ToggleConfirmLatestDraft(); };
         DB("dirFinalDraftBtn").Click += delegate { SendDirectorTurn(DirectorActionKind.FinalDraft, false); };
-        DB("dirCopyBtn").Click += delegate { CopyToClipboard(directorSession.LatestDraftText, "已复制最新稿件"); };
+        DB("dirCopyBtn").Click += delegate {
+            var st = directorSession.State;
+            var last = st.History.LastOrDefault();
+            CopyToClipboard(last != null && last.WasProposalTurn && st.SelectedProposalTurnId == last.DraftId
+                ? st.SelectedProposal : directorSession.LatestDraftText, "已复制");
+        };
         DB("dirApplyBtn").Click += delegate { ApplyDirectorDraftToStudio(false); };
         DB("dirApplyGenBtn").Click += delegate { ApplyDirectorDraftToStudio(true); };
 
@@ -1025,6 +1078,7 @@ internal sealed partial class Desk
     void OpenDirector(bool expandAdvanced)
     {
         if (closing || directorHost == null || dirView == null) return;
+        if (!directorSettings.Enabled) { ShowDirectorOnboarding(); return; }
         EnsureDirectorInitializedOnDisk();
         if (At<Grid>("zoom").Visibility == Visibility.Visible) Expand(false);
         HideMenus();
@@ -1035,6 +1089,7 @@ internal sealed partial class Desk
         if (At<Border>("statusBar") != null) At<Border>("statusBar").Visibility = Visibility.Collapsed;
         At<StackPanel>("modes").IsEnabled = false;
 
+        if (!expandAdvanced && !directorOpActive) narrowDirectorControlsOpen = false;
         if (expandAdvanced)
         {
             D<StackPanel>("dirAdvancedPanel").Visibility = Visibility.Visible;
@@ -1045,12 +1100,12 @@ internal sealed partial class Desk
         SyncDirectorControlsFromSession();
         RefreshPresetFileCombo();
         UpdateLocalSummaryText();
-        RebuildDirectorFeed();
+        if (!directorOpActive) RebuildDirectorFeed();
         UpdateDirectorLayout();
         UpdateDirectorStatusUI();
         if (Animate) Reveal(dirView);
         SetAmbient();
-        if (dirInput != null) dirInput.Focus();
+        if (dirInput != null && dirInput.IsEnabled) dirInput.Focus();
     }
 
     void CloseDirector()
@@ -1074,6 +1129,8 @@ internal sealed partial class Desk
         DB("dirAdvancedToggle").Content = next ? "高级设置 ▴" : "高级设置 ▾";
         if (next)
         {
+            narrowDirectorControlsOpen = true;
+            UpdateDirectorLayout();
             RefreshPresetFileCombo();
             UpdateLocalSummaryText();
         }
@@ -1091,17 +1148,24 @@ internal sealed partial class Desk
         var stage = D<Border>("dirStagePane");
         var toggle = DB("dirControlsToggle");
 
+        DL("dirModeSummary").Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        ((Border)DL("dirBranchChip").Parent).Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        DL("dirTextEnginePill").MaxWidth = narrow ? 138 : 210;
+        DL("dirTextEnginePill").TextTrimming = TextTrimming.CharacterEllipsis;
+        ctrlScroll.SetResourceReference(Control.BackgroundProperty, "pop");
+        Panel.SetZIndex(ctrlScroll, 5);
         if (narrow)
         {
             leftCol.Width = new GridLength(0);
             gapCol.Width = new GridLength(0);
             Grid.SetColumn(ctrlScroll, 2);
-            Grid.SetRow(ctrlScroll, 0);
-            ctrlScroll.MaxHeight = 250;
-            ctrlScroll.Margin = new Thickness(0, 0, 0, 8);
+            Grid.SetRow(ctrlScroll, 1);
+            ctrlScroll.MaxHeight = double.PositiveInfinity;
+            ctrlScroll.Margin = new Thickness(0);
             ctrlScroll.Visibility = narrowDirectorControlsOpen ? Visibility.Visible : Visibility.Collapsed;
             Grid.SetColumn(stage, 2);
             Grid.SetRow(stage, 1);
+            stage.IsEnabled = !narrowDirectorControlsOpen;
             toggle.Visibility = Visibility.Visible;
             toggle.Content = narrowDirectorControlsOpen ? "参数面板 ▴" : "参数面板 ▾";
         }
@@ -1114,6 +1178,7 @@ internal sealed partial class Desk
             ctrlScroll.MaxHeight = double.PositiveInfinity;
             ctrlScroll.Margin = new Thickness(0);
             ctrlScroll.Visibility = Visibility.Visible;
+            stage.IsEnabled = true;
             Grid.SetColumn(stage, 2);
             Grid.SetRow(stage, 1);
             toggle.Visibility = Visibility.Collapsed;
@@ -1140,6 +1205,7 @@ internal sealed partial class Desk
     void RefreshDirectorImageStatus()
     {
         if (dirView == null) return;
+        UpdateDirectorActionStates();
         var pill = DL("dirImageEnginePill");
         if (pill == null) return;
         if (sending || job != null)
@@ -1183,10 +1249,11 @@ internal sealed partial class Desk
 
     bool IsActiveProviderUnconfigured()
     {
+        if (!directorSettings.Enabled) return true;
         if (IsRemoteProvider())
             return remoteClient == null || !remoteClient.IsReady;
         var scan = GetCachedOrQuickAssets();
-        return scan == null || !scan.WeightsReady || !scan.AnyRuntimeReady;
+        return !LocalReady(scan);
     }
 
     void UpdateDirectorStatusUI()
@@ -1200,7 +1267,11 @@ internal sealed partial class Desk
         string longLabel;
         string toneKey = "dim";
 
-        if (unconfigured && !TextWorking)
+        if (!directorSettings.Enabled)
+        {
+            shortLabel = longLabel = "文字助手已关闭";
+        }
+        else if (unconfigured && !TextWorking)
         {
             shortLabel = remote ? "在线 API · 待配置" : "文字 · 待配置";
             longLabel = remote ? "在线 API · 未完成配置" : "文字引擎 · 未配置";
@@ -1246,7 +1317,8 @@ internal sealed partial class Desk
         }
 
         string pillLabel;
-        if (unconfigured && !TextWorking) pillLabel = "待配置";
+        if (!directorSettings.Enabled) pillLabel = "已关闭";
+        else if (unconfigured && !TextWorking) pillLabel = "待配置";
         else if (ts == TextEngineState.Loading) pillLabel = "加载中";
         else if (ts == TextEngineState.Generating || inlinePolishActive || directorOpActive) pillLabel = "生成中";
         else if (ts == TextEngineState.Cancelling || ts == TextEngineState.Stopping) pillLabel = "停止中";
@@ -1271,7 +1343,12 @@ internal sealed partial class Desk
         }
         if (dirView != null)
         {
+            D<StackPanel>("dirRemoteSettings").IsEnabled = !TextWorking;
+            DB("dirDisable").IsEnabled = !TextWorking;
+            DB("dirApprove").Visibility = Approved() ? Visibility.Collapsed : Visibility.Visible;
             DL("dirTextEnginePill").Text = longLabel;
+            D<PasswordBox>("dirOnlineKeyBox").IsEnabled = Approved();
+            D<CheckBox>("dirOnlineRememberCheck").IsEnabled = Approved();
             DL("dirTextEnginePill").SetResourceReference(TextBlock.ForegroundProperty, toneKey);
             DB("dirUnloadBtn").Visibility = remote ? Visibility.Collapsed : Visibility.Visible;
             DB("dirUnloadBtn").IsEnabled = !remote && !TextWorking && llamaClient != null && llamaClient.IsReady;
@@ -1344,7 +1421,7 @@ internal sealed partial class Desk
             D<CheckBox>("dirOnlineSendSeedCheck").IsChecked = directorSettings.OnlineSendSeed;
             D<CheckBox>("dirOnlineRememberCheck").IsChecked = directorSettings.OnlineRememberKey && secretStore.HasPersistedKey;
             string effKey = secretStore.GetEffectiveKey();
-            if (!string.IsNullOrEmpty(effKey) && D<PasswordBox>("dirOnlineKeyBox").Password != effKey)
+            if (D<PasswordBox>("dirOnlineKeyBox").Password != effKey)
                 D<PasswordBox>("dirOnlineKeyBox").Password = effKey;
 
             UpdateProviderButtonStyles();
@@ -1369,11 +1446,11 @@ internal sealed partial class Desk
         {
             var p = directorSession.State.Params;
             var inv = CultureInfo.InvariantCulture;
-            DBox("dirTempBox").Text = p.Temperature.ToString("0.##", inv);
-            DBox("dirTopPBox").Text = p.TopP.ToString("0.##", inv);
+            DBox("dirTempBox").Text = p.Temperature.ToString("R", inv);
+            DBox("dirTopPBox").Text = p.TopP.ToString("R", inv);
             DBox("dirTopKBox").Text = p.TopK.ToString(inv);
-            DBox("dirMinPBox").Text = p.MinP.ToString("0.##", inv);
-            DBox("dirRepeatBox").Text = p.RepeatPenalty.ToString("0.##", inv);
+            DBox("dirMinPBox").Text = p.MinP.ToString("R", inv);
+            DBox("dirRepeatBox").Text = p.RepeatPenalty.ToString("R", inv);
             DBox("dirSeedBox").Text = p.Seed.ToString(inv);
         }
         finally { syncingDirectorUi = prev; }
@@ -1498,8 +1575,21 @@ internal sealed partial class Desk
         if (dirView == null || directorSession == null) return;
         bool busy = TextWorking;
         var st = directorSession.State;
-        bool hasHistory = st.History.Count > 0;
-        bool hasDraft = !string.IsNullOrWhiteSpace(directorSession.LatestDraftText);
+        bool hasHistory = !busy && st.History.Count > 0;
+        var latest = hasHistory ? st.History.LastOrDefault() : null;
+        D<ScrollViewer>("dirControlScroll").IsEnabled = !busy;
+        D<Border>("dirLockBar").IsEnabled = !busy;
+        DB("dirClearProposalBtn").IsEnabled = !busy;
+        DB("dirUnconfirmBtn").IsEnabled = !busy;
+        if (busy && narrowDirectorControlsOpen)
+        {
+            narrowDirectorControlsOpen = false;
+            UpdateDirectorLayout();
+        }
+        DB("dirControlsToggle").IsEnabled = !busy;
+        DB("dirAdvancedToggle").IsEnabled = !busy;
+        bool hasDraft = latest != null && latest.CanApply(st.Mode);
+        bool canWrite = hasDraft && !busy && !Busy && !loadingRefs;
         bool canRuleOps = st.Mode != DirectorMode.FreeChat && st.Preset != 0;
 
         DB("dirSend").IsEnabled = !busy;
@@ -1508,17 +1598,18 @@ internal sealed partial class Desk
         DB("dirRetryBtn").IsEnabled = !busy && hasHistory;
         DB("dirUndoBtn").IsEnabled = !busy && hasHistory;
         DB("dirContinueBtn").IsEnabled = !busy && hasHistory;
-        DB("dirConfirmBtn").IsEnabled = !busy && hasDraft;
-        DB("dirConfirmBtn").Content = string.IsNullOrWhiteSpace(st.ConfirmedDraft) ? "确认稿件" : "更新确认";
+        DB("dirConfirmBtn").IsEnabled = !busy && (hasDraft || (latest != null && latest.WasProposalTurn && latest.DraftId == st.SelectedProposalTurnId));
+        DB("dirConfirmBtn").Content = String.IsNullOrWhiteSpace(st.ConfirmedDraft) ? "确认稿件" :
+            (latest != null && latest.DraftId == st.ConfirmedDraftId ? "取消确认" : "更新确认");
         DB("dirFinalDraftBtn").IsEnabled = !busy && canRuleOps && hasHistory;
         DB("dirProposalBtn").IsEnabled = !busy && canRuleOps;
         DB("dirCompareOutBtn").IsEnabled = !busy && canRuleOps;
         DB("dirCompareSysBtn").IsEnabled = !busy && canRuleOps;
         DB("dirSaveBranch").IsEnabled = !busy;
         DB("dirRestoreBranch").IsEnabled = !busy && directorSession.Branches.Count > 0;
-        DB("dirCopyBtn").IsEnabled = hasDraft;
-        DB("dirApplyBtn").IsEnabled = hasDraft && !busy;
-        DB("dirApplyGenBtn").IsEnabled = hasDraft && !busy && online && !Busy;
+        DB("dirCopyBtn").IsEnabled = hasHistory;
+        DB("dirApplyBtn").IsEnabled = canWrite;
+        DB("dirApplyGenBtn").IsEnabled = canWrite && online;
 
         foreach (string id in new[] { "dirMode1", "dirMode2", "dirMode3", "dirMode4", "dirMode5" })
             DB(id).IsEnabled = !busy;
@@ -1564,7 +1655,8 @@ internal sealed partial class Desk
 
     void OnStudioModeSwitched(bool edit)
     {
-        CheckPolishStaleState("画室模式已切换，当前润色候选已过期（不会自动覆盖）。");
+        if (!inlinePolishActive) SwitchPolishCard(edit);
+        else CheckPolishStaleState("已切换画室模式。");
     }
 
     void OnStudioReferencesChanged()
@@ -1593,26 +1685,35 @@ internal sealed partial class Desk
         L("polishStale").Visibility = Visibility.Collapsed;
         L("polishNotice").Visibility = Visibility.Collapsed;
         polishIsStale = false;
+        polishCards[Mode] = null;
+        if (!inlinePolishActive) polishSession = null;
     }
 
     void RestorePreApplyPrompt()
     {
-        string target = !string.IsNullOrEmpty(lastPreApplyPrompt) ? lastPreApplyPrompt : polishOriginalPrompt;
+        if (lastPreApplyPrompt == null || editing != restoreMode || promptRevision != restoreRevision) { Say("提示词已变化，无法直接恢复"); return; }
+        string target = lastPreApplyPrompt;
+        lastPreApplyPrompt = null;
+        B("polishRestore").Visibility = Visibility.Collapsed;
         ApplyPromptFromDirector(target, null, false);
         Say("已恢复润色前原文");
     }
 
     void ApplyPolishCandidate()
     {
+        if (Busy || loadingRefs || inlinePolishActive || !B("polishApply").IsEnabled) return;
         string text = (polishCandidateText ?? "").Trim();
         if (text.Length == 0) return;
-        if (polishIsStale)
+        if (polishIsStale || promptRevision != polishStartPromptRev || (polishStartEditMode && referenceRevision != polishStartRefRev))
         {
             if (MessageBox.Show(win, "原提示词、模式或参考图已变更。仍要用这份已过期的候选稿件替换画室提示词吗？",
                 "确认应用候选稿件", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
                 return;
         }
+        if (editing != polishStartEditMode) { Say("请先切回原润色模式"); return; }
         ApplyPromptFromDirector(text, null, true);
+        restoreMode = editing;
+        restoreRevision = promptRevision;
         B("polishRestore").Visibility = Visibility.Visible;
         Say("已应用 AI 润色稿件至画室（不会自动开始生图）");
     }
@@ -1621,11 +1722,17 @@ internal sealed partial class Desk
     {
         string seedText = !string.IsNullOrWhiteSpace(polishCandidateText) ? polishCandidateText : Box("prompt").Text;
         DirectorMode targetMode = editing ? DirectorMode.ImageToImage : DirectorMode.TextToImage;
-        if (directorSession.State.History.Count == 0)
+        if (directorSession.State.History.Count == 0 && directorSession.State.Mode != targetMode && directorSession.State.LockedText.Length == 0)
             directorSession.SetMode(targetMode);
         OpenDirector(false);
         if (dirInput != null && !string.IsNullOrWhiteSpace(seedText))
         {
+            if (dirInput.Text.Length > 0 && dirInput.Text != seedText.Trim())
+            {
+                ShowDirectorModal("保留未发送的输入", "当前输入框已有文字，可将润色内容追加到末尾。", seedText, null, null, "追加内容",
+                    () => { dirInput.AppendText(Environment.NewLine + seedText.Trim()); CloseDirectorModal(); }, "取消", CloseDirectorModal);
+                return;
+            }
             dirInput.Text = seedText.Trim();
             dirInput.CaretIndex = dirInput.Text.Length;
             dirInput.Focus();
@@ -1635,10 +1742,11 @@ internal sealed partial class Desk
     // Applies text to main Studio prompt box safely, preserving prompts[Mode] slot & undo snapshot. NEVER auto-submits!
     void ApplyPromptFromDirector(string text, bool? switchToEdit, bool recordUndo)
     {
+        if (Busy || loadingRefs) return;
         if (switchToEdit.HasValue && !Busy && switchToEdit.Value != editing)
             SwitchMode(switchToEdit.Value);
-        if (recordUndo)
-            lastPreApplyPrompt = Box("prompt").Text;
+        lastPreApplyPrompt = recordUndo ? Box("prompt").Text : null;
+        B("polishRestore").Visibility = Visibility.Collapsed;
         applyingProgrammaticPrompt = true;
         try
         {
@@ -1651,9 +1759,12 @@ internal sealed partial class Desk
         Box("prompt").CaretIndex = Box("prompt").Text.Length;
     }
 
-    async void RunInlinePolish(bool isRetry)
+    async void RunInlinePolish(bool isRetry, bool continuing = false)
     {
         if (closing) return;
+        if (!directorSettings.Enabled) { ShowDirectorOnboarding(); return; }
+        if (!ValidateLength()) { OpenDirector(true); return; }
+        if (isRetry && editing != polishStartEditMode) { Say("已切换模式，请重新润色当前输入"); return; }
         if (TextWorking)
         {
             Say("文字助手正在处理中，请稍候或先停止当前任务");
@@ -1677,11 +1788,19 @@ internal sealed partial class Desk
             return;
         }
 
-        polishOriginalPrompt = source;
-        polishStartPromptRev = promptRevision;
-        polishStartRefRev = referenceRevision;
-        polishStartEditMode = editing;
-        polishIsStale = false;
+        B("polishContinue").Visibility = Visibility.Collapsed;
+        if (!isRetry)
+        {
+            polishCards[Mode] = null;
+            polishOriginalPrompt = source;
+            polishStartPromptRev = promptRevision;
+            polishStartRefRev = referenceRevision;
+            polishStartEditMode = editing;
+            polishIsStale = false;
+        }
+        lastPreApplyPrompt = null;
+        B("polishRestore").Visibility = Visibility.Collapsed;
+        bool complete = false;
         polishCandidateText = "";
 
         var card = At<Border>("polishCard");
@@ -1712,10 +1831,22 @@ internal sealed partial class Desk
         DirectorState oneShot = directorSession.State.DeepClone();
         oneShot.Mode = editing ? DirectorMode.ImageToImage : DirectorMode.TextToImage;
         oneShot.History.Clear();
+        oneShot.LockedText = "";
         oneShot.ConfirmedDraft = null;
         oneShot.ConfirmedDraftId = "";
         oneShot.SelectedProposal = "";
         oneShot.SelectedProposalTurnId = "";
+        if (oneShot.IntensitySource == IntensitySourceKind.ProposalInherited)
+        {
+            oneShot.Intensity = 0;
+            oneShot.IntensitySource = IntensitySourceKind.Auto;
+        }
+        if (!continuing || polishSession == null)
+        {
+            polishSession = new DirectorSession(oneShot);
+            continuing = false;
+        }
+        else Box("polishCandidate").Text = polishSession.LatestDraftText;
 
         inlinePolishActive = true;
         var cts = new CancellationTokenSource();
@@ -1731,59 +1862,40 @@ internal sealed partial class Desk
 
         try
         {
-            CompletionResult res = await coordinator.RunTextOperationAsync<CompletionResult>(true, async (serial, client, token) => {
+            var res = await coordinator.RunTextOperationAsync<TurnExecutionResult>(true, async (serial, client, token) => {
                 Action<string> onStage = stageMsg => PostToUi(() => {
                     if (activeTextUiCts == cts) L("polishStatus").Text = stageMsg;
                 });
-                await client.EnsureReadyAsync(oneShot.Runtime, onStage, token).ConfigureAwait(false);
-                RequestPlan plan = await PromptComposer.BuildRequestPlanAsync(
-                    snap, oneShot, new List<HistoryTurn>(), DirectorActionKind.Normal, source.Trim(),
-                    oneShot.OutputLanguage, oneShot.SystemLanguage, client,
-                    directorSettings.OnlineSendSeed, myPromptRev, myRefRev, "画室一键润色", token).ConfigureAwait(false);
-
-                var result = await client.StreamCompletionAsync(plan, delta => {
-                    AppendStreamDelta(delta);
-                }, onStage, token).ConfigureAwait(false);
-
-                // Record last request for transparency inspector
-                var rec = new RequestRecord
-                {
-                    Plan = plan,
-                    Body = plan.BuildRequestBody(),
-                    EffectiveContext = plan.EffectiveContext,
-                    FinishReason = result.FinishReason,
-                    PromptTokens = result.PromptTokens,
-                    CompletionTokens = result.CompletionTokens,
-                    FirstTokenSeconds = result.FirstTokenSeconds,
-                    TotalSeconds = result.TotalSeconds,
-                    TokensPerSecond = result.TokensPerSecond,
-                    PeakVramGiB = result.PeakVramGiB,
-                    PeakProcessGiB = result.PeakProcessGiB,
-                    Incomplete = result.IsIncomplete,
-                    ErrorSummary = result.ErrorMessage
-                };
-                PostToUi(() => {
-                    directorSession.LastRequests.Clear();
-                    directorSession.LastRequests.Add(rec);
-                });
-                return result;
+                return await polishSession.ExecuteTurnAsync(snap,continuing ? DirectorActionKind.ManualContinue : DirectorActionKind.Normal,
+                    source.Trim(),false,client,directorSettings.OnlineSendSeed,myPromptRev,myRefRev,
+                    AppendStreamDelta,onStage,token).ConfigureAwait(false);
             }, cts.Token);
 
             FlushStreamBuffer();
-            if (cts.IsCancellationRequested || closing) return;
-
-            polishCandidateText = (res.Text ?? "").Trim();
-            Box("polishCandidate").Text = polishCandidateText;
-            if (res.IsIncomplete)
+            if (closing) return;
+            directorSession.LastRequests.Clear();
+            directorSession.LastRequests.AddRange(res.Records);
+            if (cts.IsCancellationRequested) { L("polishStatus").Text = "已停止"; return; }
+            if (!res.Committed && !res.Incomplete)
             {
-                L("polishStatus").Text = "输出不完整（连接中断）";
-                L("polishStale").Text = "流式输出提前断开，以下为部分结果，请确认后再应用或点击重写。";
+                L("polishStatus").Text = "未生成";
+                L("polishStale").Text = SecretStore.Mask(res.ErrorMessage,secretStore.GetEffectiveKey());
+                L("polishStale").Visibility = Visibility.Visible;
+                return;
+            }
+            polishCandidateText = (res.AssistantText ?? "").Trim();
+            Box("polishCandidate").Text = polishCandidateText;
+            complete = res.Committed && !res.StillCutAfterAutoContinue && polishSession.State.History.Last().CanApply(oneShot.Mode);
+            if (!complete)
+            {
+                L("polishStatus").Text = res.StillCutAfterAutoContinue ? "已达长度上限" : "未成稿";
+                L("polishStale").Text = "仅供预览。可复制、重写或进入精修补全。";
                 L("polishStale").Visibility = Visibility.Visible;
             }
             else
             {
                 L("polishStatus").Text = string.Format(CultureInfo.InvariantCulture,
-                    "完成 · {0:0.0}s · {1:0.0} t/s", res.TotalSeconds, res.TokensPerSecond);
+                    "完成 · {0:0.0}s · {1:0.0} t/s", res.Records.Sum(r => r.TotalSeconds), res.Records.Last().TokensPerSecond);
             }
             CheckPolishStaleState(myEditMode != editing
                 ? "画室模式已切换，当前润色候选已过期（不会自动覆盖）。"
@@ -1816,10 +1928,12 @@ internal sealed partial class Desk
             {
                 B("polishStop").Visibility = Visibility.Collapsed;
                 bool hasText = !string.IsNullOrWhiteSpace(polishCandidateText);
-                B("polishApply").IsEnabled = hasText;
+                B("polishApply").IsEnabled = hasText && complete;
                 B("polishRetry").IsEnabled = true;
                 B("polishCopy").IsEnabled = hasText;
                 B("polishToDirector").IsEnabled = true;
+                B("polishContinue").Visibility = CanContinuePolish ? Visibility.Visible : Visibility.Collapsed;
+                if (editing != polishStartEditMode) SwitchPolishCard(editing);
                 UpdateDirectorStatusUI();
                 SetAmbient();
             }
@@ -1999,7 +2113,7 @@ internal sealed partial class Desk
     {
         if (TextWorking || directorSession.State.History.Count == 0) return;
         var last = directorSession.State.History[directorSession.State.History.Count - 1];
-        SendDirectorTurn(last.OriginAction, true, last.UserText);
+        SendDirectorTurn(last.OriginAction, true, "");
     }
 
     void UndoLastDirectorTurn()
@@ -2033,20 +2147,14 @@ internal sealed partial class Desk
             directorSession.ConfirmLatest();
             ShowDirectorBanner("已确认当前最新稿件为画面基准，后续修改将在此基础上微调。", false);
         }
+        RebuildDirectorFeed();
         SyncStateChips();
         UpdateDirectorActionStates();
     }
 
     void ApplyDirectorDraftToStudio(bool triggerGenerate)
     {
-        string draft = (directorSession.LatestDraftText ?? "").Trim();
-        if (draft.Length == 0) return;
-        bool? switchToEdit = null;
-        if (directorSession.State.Mode == DirectorMode.ImageToImage) switchToEdit = true;
-        else if (directorSession.State.Mode == DirectorMode.TextToImage) switchToEdit = false;
-
-        ApplyPromptFromDirector(draft, switchToEdit, true);
-        CloseDirector();
+        if (!ApplyTurn(directorSession.State.History.LastOrDefault(), triggerGenerate)) return;
         if (triggerGenerate)
         {
             Say("已应用导演稿件，正在提交生图…");
@@ -2061,13 +2169,14 @@ internal sealed partial class Desk
     async void SendDirectorTurn(DirectorActionKind action, bool isRetry, string explicitInput = null)
     {
         if (closing || TextWorking) return;
+        if (!ValidateLength()) return;
         EnsureDirectorInitializedOnDisk();
 
         if (IsActiveProviderUnconfigured())
         {
             D<StackPanel>("dirAdvancedPanel").Visibility = Visibility.Visible;
             DB("dirAdvancedToggle").Content = "高级设置 ▴";
-            ShowDirectorBanner("尚未配置可用的文字引擎。请在左侧高级设置扫描本地 Qwen4 模型，或切换到在线 OpenAI API。", true);
+            ShowDirectorBanner("尚未配置可用的文字引擎。请在高级设置扫描本地 Qwen4 模型，或切换到在线 OpenAI API。", true);
             return;
         }
 
@@ -2114,8 +2223,14 @@ internal sealed partial class Desk
                     ? (string.IsNullOrEmpty(inputText) ? "生成三项创意提案" : "创意提案：" + inputText)
                     : inputText;
 
-        if (!isRetry && explicitInput == null && dirInput != null && action != DirectorActionKind.ManualContinue)
-            dirInput.Clear();
+        int sourceRev = promptRevision, sourceRefs = referenceRevision;
+        bool sourceEdit = editing;
+        bool committed = false;
+        string originalInput = dirInput.Text;
+        bool consume = !isRetry && explicitInput == null && action != DirectorActionKind.ManualContinue;
+        if (consume) dirInput.Clear();
+        narrowDirectorControlsOpen = false;
+        UpdateDirectorLayout();
 
         directorOpActive = true;
         var cts = new CancellationTokenSource();
@@ -2140,7 +2255,7 @@ internal sealed partial class Desk
                 });
                 return await directorSession.ExecuteTurnAsync(
                     snap, action, inputText, isRetry, client,
-                    directorSettings.OnlineSendSeed, promptRevision, referenceRevision,
+                    directorSettings.OnlineSendSeed, sourceRev, sourceRefs,
                     delta => AppendStreamDelta(delta), onStage, token).ConfigureAwait(false);
             }, cts.Token);
 
@@ -2149,11 +2264,18 @@ internal sealed partial class Desk
 
             if (result.Committed)
             {
+                committed = true;
+                var last = directorSession.State.History.Last();
+                if (action != DirectorActionKind.ManualContinue) last.SourceEdit = sourceEdit;
                 string msg = "";
                 if (result.AutoContinueRounds > 0)
                     msg = "已完成（自动续写 " + result.AutoContinueRounds + " 轮" + (result.StillCutAfterAutoContinue ? "，仍达上限，可点击「续写」继续" : "") + "）。";
                 else if (result.StillCutAfterAutoContinue)
                     msg = "输出达到长度上限，可点击下方「续写」继续补全。";
+                var plan = result.PrimaryPlan;
+                if (plan != null && plan.HistoryCompressed)
+                    msg += "  已压缩 " + plan.OmittedTurns + " 轮 · 输入 " + plan.InputTokens + "/" + plan.EffectiveContext;
+                if (last.WasProposalTurn) msg += "  选定方案后，请点击最终稿。";
                 ShowDirectorBanner(msg, result.StillCutAfterAutoContinue);
             }
             else if (result.Incomplete)
@@ -2179,6 +2301,7 @@ internal sealed partial class Desk
         {
             streamFlushTimer.Stop();
             FlushStreamBuffer();
+            string partialReply = activeDirStreamBox != null ? activeDirStreamBox.Text : "";
             activeDirStreamBox = null;
             directorOpActive = false;
             if (activeTextUiCts == cts) activeTextUiCts = null;
@@ -2186,7 +2309,13 @@ internal sealed partial class Desk
             if (!closing)
             {
                 SyncDirectorControlsFromSession();
-                RebuildDirectorFeed();
+                if (committed) RebuildDirectorFeed();
+                else
+                {
+                    if (consume && dirInput.Text.Length == 0) dirInput.Text = originalInput;
+                    if (String.IsNullOrEmpty(partialReply)) RebuildDirectorFeed();
+                    else if (string.IsNullOrEmpty(DL("dirBannerText").Text)) ShowDirectorBanner("本轮未完成，片段仅供复制。",true);
+                }
                 UpdateDirectorStatusUI();
                 SetAmbient();
             }
@@ -2198,6 +2327,14 @@ internal sealed partial class Desk
     async void RunDirectorCompare(string dimension)
     {
         if (closing || TextWorking) return;
+        if (!ValidateLength()) return;
+        string error = CommitSamplingFromUi();
+        if (error != "") { ShowDirectorBanner(error,true); return; }
+        var sourceEdit = editing;
+        int sourceRev = promptRevision, sourceRefs = referenceRevision;
+        string originalInput = dirInput.Text;
+        narrowDirectorControlsOpen = false;
+        UpdateDirectorLayout();
         EnsureDirectorInitializedOnDisk();
         if (directorSession.State.Mode == DirectorMode.FreeChat || directorSession.State.Preset == 0)
         {
@@ -2252,7 +2389,7 @@ internal sealed partial class Desk
                 });
                 return await directorSession.ExecuteCompareAsync(
                     snap, dimension, rawInput, client,
-                    directorSettings.OnlineSendSeed, promptRevision, referenceRevision,
+                    directorSettings.OnlineSendSeed, sourceRev, sourceRefs,
                     (idx, label, delta) => AppendCompareDelta(idx, delta), onStage, token).ConfigureAwait(false);
             }, cts.Token);
 
@@ -2261,8 +2398,9 @@ internal sealed partial class Desk
 
             if (!res.Cancelled && res.Candidates.Count > 0)
             {
+                res.SourceEdit = sourceEdit;
                 activeCompareResult = res;
-                if (rawInput.Length > 0 && dirInput != null) dirInput.Clear();
+                if (rawInput.Length > 0 && dirInput.Text == originalInput && res.Candidates.Any(c => !c.Incomplete)) dirInput.Clear();
                 ShowDirectorBanner("对比生成完成：点击「采纳此版本」提交 1 轮历史，或点击「取消对比」保持原历史不变。", false);
             }
             else
@@ -2322,7 +2460,7 @@ internal sealed partial class Desk
             {
                 Text = directorSession.State.Mode == DirectorMode.ImageToImage
                     ? "输入修改要求（文字助手未读取图片，参考图仍由画室处理）。Enter 换行，Ctrl + Enter 发送。"
-                    : "调节左侧三个独立滑块与风格参数，输入画面构思开始多轮打磨。Enter 换行，Ctrl + Enter 发送。",
+                    : "调节参数面板中的滑块与风格，输入画面构思开始多轮打磨。Enter 换行，Ctrl + Enter 发送。",
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
                 TextAlignment = TextAlignment.Center,
@@ -2382,11 +2520,8 @@ internal sealed partial class Desk
             var btnCopyTurn = new Button { Content = "复制", Padding = new Thickness(7, 2, 7, 2), FontSize = 11, Margin = new Thickness(0, 0, 4, 0) };
             btnCopyTurn.Click += delegate { CopyToClipboard(turnDraft, "已复制第 " + turnNum + " 轮稿件"); };
             var btnApplyTurn = new Button { Content = "应用", Padding = new Thickness(7, 2, 7, 2), FontSize = 11 };
-            btnApplyTurn.Click += delegate {
-                ApplyPromptFromDirector(turnDraft, null, true);
-                CloseDirector();
-                Say("已应用第 " + turnNum + " 轮稿件至画室");
-            };
+            btnApplyTurn.Visibility = turn.CanApply(directorSession.State.Mode) ? Visibility.Visible : Visibility.Collapsed;
+            btnApplyTurn.Click += delegate { ApplyTurn(turn,false); };
             aBtns.Children.Add(btnCopyTurn);
             aBtns.Children.Add(btnApplyTurn);
             DockPanel.SetDock(aBtns, Dock.Right);
@@ -2417,7 +2552,7 @@ internal sealed partial class Desk
             aStack.Children.Add(aBox);
 
             // L4 Clickable Proposal Cards (or manual pick on parse ambiguity)
-            if (turn.WasProposalTurn && isLast)
+            if (turn.WasProposalTurn && isLast && turn.FinishReason != "length")
                 AppendProposalSelectionUi(aStack, turn);
 
             aiCard.Child = aStack;
@@ -2481,6 +2616,7 @@ internal sealed partial class Desk
                 cardBtn.Content = sp;
                 cardBtn.Click += delegate {
                     if (TextWorking) return;
+                    if (TextWorking) return;
                     var res = directorSession.ChooseProposal(k);
                     if (res.Success)
                     {
@@ -2528,6 +2664,7 @@ internal sealed partial class Desk
             var manualBox = new TextBox { FontSize = 12, Padding = new Thickness(7, 4, 7, 4) };
             manualBorder.Child = manualBox;
             confirmManual.Click += delegate {
+                if (TextWorking) return;
                 string txt = (manualBox.Text ?? "").Trim();
                 if (txt.Length == 0) return;
                 directorSession.ChooseManualProposalText(txt);
@@ -2742,6 +2879,7 @@ internal sealed partial class Desk
             };
             ApplyPillActive(pick, true);
             pick.Click += delegate {
+                if (TextWorking) return;
                 directorSession.CommitCompareSelection(res, idx);
                 activeCompareResult = null;
                 SyncDirectorControlsFromSession();
@@ -2846,40 +2984,11 @@ internal sealed partial class Desk
             ShowDirectorBanner("已切换到本地 Qwen4 引擎（默认，绝不自动回退在线 API）。", false);
             return;
         }
-        if (directorSettings.OnlineDataScopeAccepted)
-        {
-            directorSettings.Provider = "remote";
-            SaveDirectorSettingsQuietly();
-            UpdateProviderButtonStyles();
-            UpdateDirectorStatusUI();
-            return;
-        }
-
-        string warningBody =
-            "即将启用在线 OpenAI 兼容 API 模式，请确认您了解以下数据发送范围：\n\n" +
-            "1. 发送内容：您的当前输入、对话历史以及所选 11 份视觉导演预设组合后的系统规则，将发送至您自行填写的远程接口地址。\n" +
-            "2. 不会上传：画室参考图片与生成图片（文字助手不读取图片）、本地磁盘路径、ComfyUI 日志均不会发送。\n" +
-            "3. 密钥保护：API 密钥默认仅存于内存；仅当主动勾选「本机加密记住 (DPAPI)」时才会加密保存在 Config\\director.secret。\n" +
-            "4. 严格隔离：默认模式为本地 Qwen4；本地失败时绝不会自动回退到在线 API。";
-
-        ShowDirectorModal(
-            "启用在线 API 前的数据范围确认",
-            "与本地模式共享同一套 11 份预设与 5 种视觉导演模式。",
-            warningBody,
-            null,
-            null,
-            "我已了解，启用在线 API",
-            () => {
-                directorSettings.OnlineDataScopeAccepted = true;
-                directorSettings.Provider = "remote";
-                SaveDirectorSettingsQuietly();
-                CloseDirectorModal();
-                UpdateProviderButtonStyles();
-                UpdateDirectorStatusUI();
-                ShowDirectorBanner("已切换到在线 API 模式，请填写地址、模型名与密钥后点击「测试连接」。", false);
-            },
-            "保持本地模式",
-            CloseDirectorModal);
+        directorSettings.Provider = "remote";
+        SaveDirectorSettingsQuietly();
+        UpdateProviderButtonStyles();
+        UpdateDirectorStatusUI();
+        if (!Approved()) ShowDirectorBanner("填写接口地址，点击「确认服务地址」后再输入密钥。仅发送文字。",false);
     }
 
     void CommitRuntimeFromUi()
@@ -2925,6 +3034,8 @@ internal sealed partial class Desk
         directorSettings.GpuLayers = next.GpuLayers;
         SaveDirectorSettingsQuietly();
 
+        UpdateLocalSummaryText();
+        UpdateDirectorStatusUI();
         if (reload && !IsRemoteProvider() && llamaClient.IsReady)
             ShowDirectorBanner("运行参数已变更，下次发送时将自动重载本地模型。", false);
     }
@@ -2932,7 +3043,30 @@ internal sealed partial class Desk
     void CommitRemoteSettingsFromUi()
     {
         if (dirView == null) return;
-        directorSettings.OnlineBaseUrl = (DBox("dirOnlineUrlBox").Text ?? "").Trim();
+        if (syncingDirectorUi || TextWorking) return;
+        string value = (DBox("dirOnlineUrlBox").Text ?? "").Trim();
+        string url, models;
+        string problem = RemoteOpenAiClient.NormalizeAndValidateEndpoint(value, out url, out models);
+        if (problem.Length > 0)
+        {
+            if (value.Length > 0) DL("dirOnlineStatusText").Text = problem;
+            value = "";
+            url = "";
+        }
+        if (url != RemoteOpenAiClient.Endpoint(directorSettings.OnlineBaseUrl))
+        {
+            directorSettings.OnlineDataScopeAccepted = false;
+            directorSettings.ApprovedEndpoint = "";
+            directorSettings.OnlineRememberKey = false;
+            secretStore.Bind(url);
+            syncingDirectorUi = true;
+            try {
+                D<PasswordBox>("dirOnlineKeyBox").Password = "";
+                D<CheckBox>("dirOnlineRememberCheck").IsChecked = false;
+            } finally { syncingDirectorUi = false; }
+            DL("dirOnlineStatusText").Text = value.Length > 0 ? "地址已更换。请确认新服务。" : problem;
+        }
+        directorSettings.OnlineBaseUrl = value;
         directorSettings.OnlineModel = (DBox("dirOnlineModelBox").Text ?? "").Trim();
         int timeout;
         if (int.TryParse((DBox("dirOnlineTimeoutBox").Text ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out timeout) && timeout >= 5 && timeout <= 600)
@@ -2988,11 +3122,7 @@ internal sealed partial class Desk
     async void TestRemoteConnectionAsync()
     {
         CommitRemoteSettingsFromUi();
-        if (!directorSettings.OnlineDataScopeAccepted)
-        {
-            SwitchProvider(true);
-            return;
-        }
+        if (!Approved()) { ApproveEndpoint(); return; }
         string chatUrl, modelsUrl;
         string urlErr = RemoteOpenAiClient.NormalizeAndValidateEndpoint(directorSettings.OnlineBaseUrl, out chatUrl, out modelsUrl);
         if (!string.IsNullOrEmpty(urlErr))
@@ -3063,12 +3193,14 @@ internal sealed partial class Desk
             sb.Append("\n权重目录：").Append(scan.ModelsRoot);
         if (!string.IsNullOrWhiteSpace(scan.RuntimeRoot))
             sb.Append("\n运行目录：").Append(scan.RuntimeRoot);
+        if (scan.WeightsReady && !scan.RepairReady && directorSettings.RepairLora)
+            sb.Append("\n缺少 Repair LoRA，请补齐或关闭下方修复选项。");
         if (!string.IsNullOrWhiteSpace(scan.PairingWarning))
             sb.Append("\n警告：").Append(scan.PairingWarning);
         DL("dirLocalSummary").Text = sb.ToString();
     }
 
-    async void BrowseAndScanLocalModels()
+    async void BrowseAndScanLocalModels(bool runtimeOnly = false)
     {
         try
         {
@@ -3079,8 +3211,9 @@ internal sealed partial class Desk
                 ShowNewFolderButton = false
             })
             {
-                if (!string.IsNullOrWhiteSpace(directorSettings.ModelsRoot) && Directory.Exists(directorSettings.ModelsRoot))
-                    dlg.SelectedPath = directorSettings.ModelsRoot;
+                string preferred = runtimeOnly ? directorSettings.RuntimeRoot : directorSettings.ModelsRoot;
+                if (!string.IsNullOrWhiteSpace(preferred) && Directory.Exists(preferred))
+                    dlg.SelectedPath = preferred;
                 if (dlg.ShowDialog(new Win32Owner(new WindowInteropHelper(win).Handle)) != Forms.DialogResult.OK)
                     return;
                 picked = dlg.SelectedPath;
@@ -3089,8 +3222,9 @@ internal sealed partial class Desk
             ShowDirectorBanner("正在扫描所选目录…", false);
             string homePath = StudioSetup.Home;
             string dl = StudioSetup.Active.Downloads ?? "";
-            var scan = await Task.Run(() => TextAssets.ProbeQuick(homePath, dl, picked, picked));
-            if (closing) return;
+            int ticket = ++scanTicket;
+            var scan = await ScanPickedAsync(picked, homePath, dl, runtimeOnly);
+            if (closing || ticket != scanTicket) return;
             cachedTextScan = scan;
             string appTextEngine = Path.Combine(homePath, "TextEngine");
             if (!string.IsNullOrWhiteSpace(scan.ModelsRoot))
@@ -3106,10 +3240,10 @@ internal sealed partial class Desk
             SaveDirectorSettingsQuietly();
             UpdateLocalSummaryText();
             UpdateDirectorStatusUI();
-            ShowDirectorBanner(scan.WeightsReady && scan.AnyRuntimeReady
+            ShowDirectorBanner(LocalReady(scan)
                 ? "已识别可用本地 Qwen4 权重与 llama.cpp 运行包（原位复用，0 B 复制）。"
                 : (!string.IsNullOrWhiteSpace(scan.PairingWarning) ? scan.PairingWarning : "扫描完成，部分文件尚未找到，可点击「SHA256 校验」查看详情。"),
-                !(scan.WeightsReady && scan.AnyRuntimeReady));
+                !LocalReady(scan));
         }
         catch (Exception ex)
         {
@@ -3120,6 +3254,7 @@ internal sealed partial class Desk
     async void VerifyLocalAssetsFullAsync()
     {
         if (TextWorking) return;
+        int ticket = ++scanTicket;
         DB("dirVerifyLocalBtn").IsEnabled = false;
         ShowDirectorBanner("正在逐项计算 Qwen4 / llama.cpp 文件 SHA-256（大文件需数十秒）…", false);
         try
@@ -3133,7 +3268,7 @@ internal sealed partial class Desk
                 var scan = await Task.Run(() => TextAssets.VerifyFull(homePath, dl, mRoot, rRoot, (msg, pct) => {
                     PostToUi(() => ShowDirectorBanner(pct >= 0 ? (msg + "  " + pct + "%") : msg, false));
                 }, cts.Token));
-                if (closing) return;
+                if (closing || ticket != scanTicket) return;
                 cachedTextScan = scan;
                 UpdateLocalSummaryText();
                 UpdateDirectorStatusUI();
@@ -3384,12 +3519,12 @@ internal sealed partial class Desk
 
     void TriggerPreviewRequest()
     {
-        if (TextWorking) return;
-        if (!IsRemoteProvider() && !llamaClient.IsReady)
+        if (TextWorking || !ValidateLength()) return;
+        if (!IsRemoteProvider() && (!llamaClient.IsReady || !llamaClient.Matches(directorSession.State.Runtime)))
         {
             ShowDirectorModal(
                 "提交前预览 (/预览)",
-                "本地模型尚未加载到显存。",
+                "本地模型尚未加载，或参数已更改。",
                 "选择「快速估算预览」将立即用本地估算器生成完整请求预览（零加载耗时、不占显存）；\n选择「加载模型精确预览」将先启动本地 llama-server（约需数十秒）以获取精确 tokenize 计数。",
                 null, null,
                 "快速估算预览",
@@ -3462,7 +3597,7 @@ internal sealed partial class Desk
         var exported = DirectorSnapshot.BuildSanitizedExport(directorSession.LastRequests);
         var ser = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         string text = PrettyJson(ser.Serialize(exported));
-        ShowDirectorModal("最近完整请求 (/查看完整)", "包含本次操作的全部子请求（含自动续写与对比候选，已脱敏）。", text, null, null, "关闭", CloseDirectorModal, null, null);
+        ShowDirectorModal("最近完整请求 (/查看完整)", "包含本次操作的全部子请求（含自动续写与对比候选，含消息原文，请勿直接分享）。", text, null, null, "关闭", CloseDirectorModal, null, null);
     }
 
     void TriggerTokenBreakdown()
@@ -3541,23 +3676,23 @@ internal sealed partial class Desk
             "导出 JSON 文件将包含最近一次操作（含全部自动续写 / 对比子请求）的：\n" +
             "  • 提示词文本、组合系统规则与历史消息内容\n" +
             "  • 规则路由、参数设置与耗时/Token 统计\n\n" +
-            "系统已自动剥离：API 密钥、Authorization 头、在线 BaseUrl、本机文件系统路径、用户名与异常堆栈。\n" +
+            "隐私版移除消息正文、个人设置和服务标识。原文版保留正文，其中可能含路径、密钥及个人信息。两版均不导出鉴权头。\n" +
             "导出内容不会自动写入剪贴板，请确认保存位置安全。";
 
         ShowDirectorModal(
             "确认导出脱敏请求 JSON (/导出请求)",
             "文件包含对话与提示词正文，请自行妥善保管。",
             warn, null, null,
-            "选择保存位置…",
+            "导出隐私版",
             () => {
                 CloseDirectorModal();
-                SaveSanitizedExportWithDialog();
+                SaveSanitizedExportWithDialog(true);
             },
-            "取消",
-            CloseDirectorModal);
+            "导出含原文版",
+            () => { CloseDirectorModal(); SaveSanitizedExportWithDialog(false); });
     }
 
-    void SaveSanitizedExportWithDialog()
+    void SaveSanitizedExportWithDialog(bool privacy)
     {
         coordinator.PauseIdleTimerForExport(true);
         try
@@ -3570,7 +3705,7 @@ internal sealed partial class Desk
             };
             if (dlg.ShowDialog(win) == true)
             {
-                DirectorSnapshot.WriteExportJson(dlg.FileName, directorSession.LastRequests);
+                DirectorSnapshot.WriteExportJson(dlg.FileName, directorSession.LastRequests, privacy);
                 ShowDirectorBanner("已导出脱敏请求 JSON 至：" + dlg.FileName + "（未复制到剪贴板）。", false);
             }
         }

@@ -217,16 +217,16 @@
       </Border>
       <Button Name="dirUnloadBtn" Content="卸载模型" Padding="8,4" Margin="0,0,6,0" ToolTip="立即停止本机 llama-server 释放显存（保留对话与分支）"/>
       <Button Name="dirNewBtn" Content="新建" Padding="9,4" Margin="0,0,6,0" ToolTip="开启新对话，清空历史与锁定（保留分支与设置）"/>
-      <Button Name="dirGuideBtn" Content="? 指南" Padding="8,4" Margin="0,0,6,0" ToolTip="随时查看 V3.2.0 beta2 AI 视觉导演完整功能与玩法指南"/>
+      <Button Name="dirGuideBtn" Content="? 指南" Padding="8,4" Margin="0,0,6,0" ToolTip="随时查看 V3.2.0 beta3 AI 视觉导演完整功能与玩法指南"/>
       <Button Name="dirAdvancedToggle" Content="高级设置 ▾" Padding="9,4" ToolTip="展开/折叠推理引擎、在线 API、采样、11 份预设与请求透明工具"/>
      </WrapPanel>
      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Button Name="dirControlsToggle" Visibility="Collapsed" Content="参数" Padding="8,3" Margin="0,0,8,0"/>
       <Button Name="dirBack" Content="← 返回画室" Padding="10,4" Margin="0,0,10,0" FontWeight="SemiBold" ToolTip="返回主画室（Esc，保留本次导演会话）"/>
-      <TextBlock Name="dirModeSummary" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" Text="视觉导演 · 文生图"/>
+      <TextBlock Name="dirModeSummary" MaxWidth="180" TextTrimming="CharacterEllipsis" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" Text="视觉导演 · 文生图"/>
       <Border Background="{DynamicResource accentFill}" BorderBrush="{DynamicResource stroke}" BorderThickness="1" CornerRadius="9" Padding="7,2" Margin="9,0,0,0" VerticalAlignment="Center">
-       <TextBlock Name="dirBranchChip" FontSize="11" Foreground="{DynamicResource mint}" Text="主线"/>
+       <TextBlock Name="dirBranchChip" MaxWidth="76" TextTrimming="CharacterEllipsis" FontSize="11" Foreground="{DynamicResource mint}" Text="主线"/>
       </Border>
-      <Button Name="dirControlsToggle" Visibility="Collapsed" Content="参数面板 ▾" Padding="8,3" Margin="8,0,0,0"/>
      </StackPanel>
     </DockPanel>
    </Border>
@@ -342,6 +342,8 @@
            <Button Name="dirConfigureLocalBtn" Content="扫描/选择目录…" Padding="8,4" Margin="0,0,5,4"/>
            <Button Name="dirVerifyLocalBtn" Content="SHA256 校验" Padding="8,4" Margin="0,0,5,4"/>
            <Button Name="dirCopyLinksBtn" Content="复制下载链接" Padding="8,4" Margin="0,0,0,4"/>
+           <Button Name="dirInstallZip" Content="校验并部署 ZIP…" Padding="8,4" Margin="0,0,5,4"/>
+           <Button Name="dirRuntimeFolder" Content="选择运行库…" Padding="8,4" Margin="0,0,5,4"/>
           </WrapPanel>
           <Grid>
            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="8"/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -389,6 +391,7 @@
           </Border>
           <TextBlock Style="{StaticResource dirFieldLabel}" Text="接口地址 BaseUrl (HTTPS 或本机回环)"/>
           <Border Style="{StaticResource dirBox}"><TextBox Name="dirOnlineUrlBox" FontFamily="Consolas" FontSize="12" Padding="7,4"/></Border>
+          <Button Name="dirApprove" Content="确认服务地址" Margin="0,4,0,4" Padding="8,4"/>
           <TextBlock Style="{StaticResource dirFieldLabel}" Text="模型 ID (ModelName)"/>
           <Border Style="{StaticResource dirBox}"><TextBox Name="dirOnlineModelBox" FontFamily="Consolas" FontSize="12" Padding="7,4"/></Border>
           <TextBlock Style="{StaticResource dirFieldLabel}" Text="API 密钥（默认仅存内存）"/>
@@ -412,6 +415,7 @@
           </WrapPanel>
           <TextBlock Name="dirOnlineStatusText" Style="{StaticResource dirCaption}" Margin="0,4,0,0"/>
          </StackPanel>
+        <Button Name="dirDisable" Content="关闭文字助手" Margin="0,8,0,0" Padding="8,4"/>
         </StackPanel>
        </Border>
 
@@ -555,7 +559,7 @@
 
       <!-- Status / Progress / Error Banner -->
       <Border Grid.Row="3" Name="dirBanner" Visibility="Collapsed" Background="{DynamicResource field}" BorderBrush="{DynamicResource stroke}" BorderThickness="1" CornerRadius="9" Padding="10,6" Margin="0,7,0,0">
-       <TextBlock Name="dirBannerText" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource text}"/>
+       <TextBlock Name="dirBannerText" MaxHeight="42" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource text}"/>
       </Border>
 
       <!-- IME-Safe Multiline Input -->

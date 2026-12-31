@@ -192,6 +192,16 @@ internal sealed class HistoryTurn
     public string FinishReason = "";
     public DirectorActionKind OriginAction = DirectorActionKind.Normal;
     public bool WasProposalTurn;
+    public int PromptVersion = -1, ReferenceVersion = -1;
+    public bool? SourceEdit;
+    public bool CanApply(DirectorMode mode)
+    {
+        return !WasProposalTurn && mode != DirectorMode.FreeChat
+            && (mode != DirectorMode.Studio || OriginAction == DirectorActionKind.FinalDraft)
+            && !String.IsNullOrWhiteSpace(AssistantText)
+            && !String.Equals(FinishReason, "length", StringComparison.OrdinalIgnoreCase)
+            && !PromptComposer.ParseProposals(AssistantText).Success;
+    }
 
     public HistoryTurn Clone()
     {
@@ -203,6 +213,7 @@ internal sealed class HistoryTurn
             SourceRequestId = SourceRequestId ?? "",
             FinishReason = FinishReason ?? "",
             OriginAction = OriginAction,
+            PromptVersion = PromptVersion, ReferenceVersion = ReferenceVersion, SourceEdit = SourceEdit,
             WasProposalTurn = WasProposalTurn
         };
     }

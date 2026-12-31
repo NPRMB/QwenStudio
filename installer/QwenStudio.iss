@@ -1,8 +1,8 @@
-﻿#define Ver "3.2.0 beta2"
-#define FileVer "3.2.0-beta2"
-#define NumVer "3.2.0.2"
+﻿#define Ver "3.2.0 beta3"
+#define FileVer "3.2.0-beta3"
+#define NumVer "3.2.0.3"
 #ifndef Payload
-  #define Payload "..\..\build\QwenStudio-3.2.0-beta2-Windows-x64"
+  #define Payload "..\..\build\QwenStudio-3.2.0-beta3-Windows-x64"
 #endif
 #ifndef Support
   #define Support "..\..\build\support"

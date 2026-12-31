@@ -31,6 +31,8 @@ internal sealed class DirectorSettings
     public bool OnlineRememberKey = false;
     public bool OnlineSendSeed = false;
     public bool OnlineDataScopeAccepted = false;
+    public string ApprovedEndpoint = "";
+    public bool TutorialSeen;
     public int OnlineContextLimit = 16384;
 
     // Default UI preferences (NO prompt text, NO history, NO locked text, NO confirmed draft!)
@@ -77,6 +79,8 @@ internal sealed class DirectorSettings
             OnlineRememberKey = OnlineRememberKey,
             OnlineSendSeed = OnlineSendSeed,
             OnlineDataScopeAccepted = OnlineDataScopeAccepted,
+            ApprovedEndpoint = ApprovedEndpoint,
+            TutorialSeen = TutorialSeen,
             OnlineContextLimit = OnlineContextLimit,
             DefaultMode = DefaultMode,
             DefaultPreset = DefaultPreset,
@@ -130,6 +134,13 @@ internal sealed class DirectorSettings
         if (Threads > 64) Threads = 64;
 
         OnlineBaseUrl = (OnlineBaseUrl ?? "").Trim();
+        string endpoint = RemoteOpenAiClient.Endpoint(OnlineBaseUrl);
+        if (endpoint.Length == 0) OnlineBaseUrl = "";
+        if (endpoint.Length == 0 || endpoint != ApprovedEndpoint)
+        {
+            OnlineDataScopeAccepted = false;
+            ApprovedEndpoint = "";
+        }
         OnlineModel = (OnlineModel ?? "").Trim();
         if (OnlineTimeoutSeconds < 5) OnlineTimeoutSeconds = 120;
         if (OnlineTimeoutSeconds > 600) OnlineTimeoutSeconds = 600;
@@ -200,6 +211,8 @@ internal sealed class DirectorSettings
             s.OnlineRememberKey = ReadBool(dict, "OnlineRememberKey", false);
             s.OnlineSendSeed = ReadBool(dict, "OnlineSendSeed", false);
             s.OnlineDataScopeAccepted = ReadBool(dict, "OnlineDataScopeAccepted", false);
+            s.ApprovedEndpoint = ReadString(dict,"ApprovedEndpoint","");
+            s.TutorialSeen = ReadBool(dict,"TutorialSeen",hasOnboardingKey && s.OnboardingCompleted);
             s.OnlineContextLimit = ReadInt(dict, "OnlineContextLimit", 16384);
             s.DefaultMode = ReadInt(dict, "DefaultMode", 2);
             s.DefaultPreset = ReadInt(dict, "DefaultPreset", 9);
@@ -258,6 +271,8 @@ internal sealed class DirectorSettings
         payload["OnlineRememberKey"] = clean.OnlineRememberKey;
         payload["OnlineSendSeed"] = clean.OnlineSendSeed;
         payload["OnlineDataScopeAccepted"] = clean.OnlineDataScopeAccepted;
+        payload["ApprovedEndpoint"] = clean.ApprovedEndpoint;
+        payload["TutorialSeen"] = clean.TutorialSeen;
         payload["OnlineContextLimit"] = clean.OnlineContextLimit;
         payload["DefaultMode"] = clean.DefaultMode;
         payload["DefaultPreset"] = clean.DefaultPreset;

@@ -41,7 +41,7 @@ internal static class PromptComposer
                 return snap.Part(12, "提案", vars);
             }
             case DirectorActionKind.FinalDraft:
-                return snap.Part(12, "最终稿");
+                return snap.Part(12, "最终稿") + (String.IsNullOrWhiteSpace(input) ? "" : "\n" + input);
             case DirectorActionKind.ManualContinue:
                 return snap.Part(14, "手动");
             case DirectorActionKind.Normal:
@@ -378,11 +378,13 @@ internal static class PromptComposer
             ? expanded
             : ComposeUserFrame(snap, state, action, pastCount, expanded, outLang);
 
-        int effectiveCtx = client.EffectiveContext > 0 ? client.EffectiveContext : state.Runtime.Context;
+        var local = client as LlamaClient;
+        bool pendingReload = local != null && !local.Matches(state.Runtime);
+        int effectiveCtx = pendingReload || client.EffectiveContext <= 0 ? state.Runtime.Context : client.EffectiveContext;
         if (effectiveCtx < 64) effectiveCtx = 4096;
 
         int budget = ComputeOutputBudget(state, effectiveCtx);
-        bool tokensEstimated = !(client.IsLocal && client.IsReady);
+        bool tokensEstimated = pendingReload || !(client.IsLocal && client.IsReady);
 
         int keepStart = 0;
         List<ChatMessage> messages = null;
@@ -427,7 +429,7 @@ internal static class PromptComposer
 
             messages.Add(new ChatMessage("user", userContent));
 
-            used = await client.CountTokensAsync(messages, token).ConfigureAwait(false);
+            used = pendingReload ? EstimateTokensLocal(messages) : await client.CountTokensAsync(messages, token).ConfigureAwait(false);
             if (used + budget + 64 <= effectiveCtx || keepCount <= 1)
                 break;
 

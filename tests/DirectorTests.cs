@@ -201,6 +201,7 @@ internal static class DirectorTests
             {
                 string full = Path.Combine(dir, PromptCatalog.FactoryFileName(id));
                 byte[] diskBytes = File.ReadAllBytes(full);
+                Assert(snap.Read(id) == Encoding.UTF8.GetString(diskBytes), "T11 runtime exact preset " + id);
                 Assert(!HasUtf8Bom(diskBytes), "T11 user copy has no BOM " + id);
                 Assert(String.Equals(Sha256Hex(diskBytes), manifest[PromptCatalog.FactoryFileName(id)], StringComparison.OrdinalIgnoreCase), "T11 user copy SHA256 match " + id);
             }
@@ -339,12 +340,12 @@ internal static class DirectorTests
         string[] sysLangs = new[] { "中", "英" };
         string[] cnSizes = snap.Part(11, "中文长度").Split('\n');
         string[] enSizes = snap.Part(11, "英文长度").Split('\n');
-        string p04Head = snap.Read(4).Substring(0, 32);
+        string p04Head = snap.Read(4);
         string p05Text = snap.Read(5);
-        string p06Head = snap.Read(6).Substring(0, 24);
-        string p07Head = snap.Read(7).Substring(0, 24);
-        string p09Head = snap.Read(9).Substring(0, 24);
-        string p12StudioHead = snap.Part(12, "工作室").Substring(0, 16);
+        string p06Head = snap.Read(6);
+        string p07Head = snap.Read(7);
+        string p09Head = snap.Read(9);
+        string p12StudioHead = snap.Part(12, "工作室");
         string p12TailCn = snap.Part(12, "末尾中");
         string p12TailEn = snap.Part(12, "末尾英");
 
@@ -1299,6 +1300,9 @@ internal static class DirectorTests
                         OnlineContextLimit = 16384
                     };
                     var liveStore = new SecretStore(cfgDir);
+                    settings.OnlineDataScopeAccepted = true;
+                    settings.ApprovedEndpoint = RemoteOpenAiClient.Endpoint(settings.OnlineBaseUrl);
+                    liveStore.Bind(settings.ApprovedEndpoint);
                     liveStore.SetSessionKey("sk-loopback-9876");
 
                     using (var remote = new RemoteOpenAiClient(() => settings, liveStore))

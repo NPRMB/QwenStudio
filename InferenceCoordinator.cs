@@ -87,7 +87,13 @@ internal sealed class InferenceCoordinator : IDisposable
 
         bool usesLocalGpu = client.IsLocal && requiresGpuIfLocal;
         if (!usesLocalGpu)
+            {
+            var remote = client as RemoteOpenAiClient;
+            if (remote != null)
+                using (var snapshot = remote.Freeze())
+                    return await RunOnlineOrNoGpuTextAsync(snapshot, work, externalToken).ConfigureAwait(false);
             return await RunOnlineOrNoGpuTextAsync(client, work, externalToken).ConfigureAwait(false);
+        }
 
         return await RunLocalGpuTextAsync(client, work, externalToken).ConfigureAwait(false);
     }
@@ -405,7 +411,12 @@ internal sealed class InferenceCoordinator : IDisposable
             {
                 if (runCts != null && activeOnlineTextCts == runCts)
                     activeOnlineTextCts = null;
-                if (!client.IsLocal && (ownerState == GpuOwnerState.Idle || ownerState == GpuOwnerState.ImageActive))
+                if (ownerState == GpuOwnerState.TextWarm && loadedLocalClient != null)
+                {
+                    textState = TextEngineState.Ready;
+                    if (!disposed && idleTimeoutSeconds > 0) ArmIdleTimerLocked();
+                }
+                else if (!client.IsLocal && (ownerState == GpuOwnerState.Idle || ownerState == GpuOwnerState.ImageActive))
                 {
                     if (failed && !client.IsReady) textState = TextEngineState.Error;
                     else textState = client.IsReady ? TextEngineState.Ready : TextEngineState.Stopped;

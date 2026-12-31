@@ -49,7 +49,7 @@ internal sealed class TextEnvironmentScan
     public string PairingWarning = "";      // T07: non-empty if shard1/shard2 missing or in different directories!
 }
 
-internal static class TextAssets
+internal static partial class TextAssets
 {
     const string ManifestResourceName = "DirectorAssets.assets-qwen4.json";
     const string DataOwnerFile = ".qwen-data-v3";
@@ -527,7 +527,7 @@ internal static class TextAssets
         }
 
         // Discover extracted llama-server.exe backends
-        DiscoverExtractedBackends(runtimeDirs, scan);
+        DiscoverExtractedBackends(runtimeDirs, scan, verifySha256, progress, token);
         scan.AnyRuntimeReady = scan.BackendExePaths.Count > 0;
 
         // Check runtime packs (extracted readiness or ZIP presence/verification)
@@ -665,7 +665,7 @@ internal static class TextAssets
             if (verifySha256)
             {
                 string err;
-                if (VerifySingleFileSha256(candidate, spec.Bytes, spec.Sha256, true, progress, token, out err))
+                if (VerifySingleFileSha256(candidate, spec.Bytes, spec.Sha256, false, progress, token, out err))
                 {
                     item.FoundPath = candidate;
                     item.Origin = origin;
@@ -709,7 +709,7 @@ internal static class TextAssets
         return item;
     }
 
-    static void DiscoverExtractedBackends(List<string> runtimeDirs, TextEnvironmentScan scan)
+    static void DiscoverExtractedBackends(List<string> runtimeDirs, TextEnvironmentScan scan, bool full, Action<string,int> progress, CancellationToken token)
     {
         for (int i = 0; i < runtimeDirs.Count; i++)
         {
@@ -720,7 +720,7 @@ internal static class TextAssets
             if (IsBackendName(leaf))
             {
                 string directExe = Path.Combine(root, "llama-server.exe");
-                if (!scan.BackendExePaths.ContainsKey(leaf) && IsPlainCandidateFile(directExe))
+                if (!scan.BackendExePaths.ContainsKey(leaf) && RuntimeMatches(directExe,leaf,full,progress,token))
                 {
                     scan.BackendExePaths[leaf.ToLowerInvariant()] = directExe;
                     if (string.IsNullOrEmpty(scan.RuntimeRoot))
@@ -737,7 +737,7 @@ internal static class TextAssets
                 string backend = RuntimeBackends[b];
                 if (scan.BackendExePaths.ContainsKey(backend)) continue;
                 string exe = Path.Combine(root, backend, "llama-server.exe");
-                if (IsPlainCandidateFile(exe))
+                if (RuntimeMatches(exe,backend,full,progress,token))
                 {
                     scan.BackendExePaths[backend] = exe;
                     if (string.IsNullOrEmpty(scan.RuntimeRoot))
@@ -799,7 +799,7 @@ internal static class TextAssets
                 item.FoundPath = exePath;
                 item.Origin = origin;
                 item.Status = origin == AssetOriginKind.AppOwned ? "installed" : "reusable";
-                item.Detail = origin == AssetOriginKind.External ? "已就地复用（运行环境就绪）" : "已解压就绪";
+                item.Detail = verifySha256 ? "运行程序与依赖 SHA-256 符合 b13810 基线" : "已发现 b13810 组件，启动前核对 SHA-256";
                 return item;
             }
         }
@@ -923,6 +923,7 @@ internal static class TextAssets
                         }
                     }
                 }
+                if (useCache && cacheKey != null && ValidReceipt(cacheKey, expected, false)) return true;
 
                 string computed;
                 using (var sha = new SHA256Cng())
@@ -971,6 +972,8 @@ internal static class TextAssets
                     return false;
                 }
 
+                if (cacheKey != null && computed.Equals(expected, StringComparison.OrdinalIgnoreCase))
+                    ValidReceipt(cacheKey, expected, true);
                 return true;
             }
         }
@@ -1034,8 +1037,7 @@ internal static class TextAssets
         string fullRuntimeDir = Path.GetFullPath(targetRuntimeDir).TrimEnd('\\', '/');
         string destDir = Path.Combine(fullRuntimeDir, subFolder);
 
-        if (IsRuntimeTargetAlreadyPopulated(destDir, backend))
-            return;
+        // Validate even if a previous extraction exists. A selected bad archive must be reported.
 
         // Verify ZIP integrity BEFORE extracting!
         string hashErr;
@@ -1043,6 +1045,7 @@ internal static class TextAssets
             throw new IOException("运行包校验失败：" + hashErr);
 
         // Low-space guard: require >= 4 GB free on target drive
+        if (backend != "cudart" && IsRuntimeTargetAlreadyPopulated(destDir, backend)) return;
         string volumeRoot = Path.GetPathRoot(fullRuntimeDir);
         if (string.IsNullOrEmpty(volumeRoot))
             throw new IOException("无法识别目标磁盘：" + fullRuntimeDir);
@@ -1115,6 +1118,7 @@ internal static class TextAssets
 
     static bool IsRuntimeTargetAlreadyPopulated(string destDir, string backend)
     {
+        // A partial extraction must never pass the deployment gate.
         if (!Directory.Exists(destDir) || !LocalDisks.Ordinary(destDir)) return false;
         if (backend == "cudart")
         {
@@ -1123,14 +1127,7 @@ internal static class TextAssets
                 && IsPlainCandidateFile(Path.Combine(destDir, "cublasLt64_12.dll"));
         }
 
-        bool baseOk = IsPlainCandidateFile(Path.Combine(destDir, "llama-server.exe"))
-            && IsPlainCandidateFile(Path.Combine(destDir, "llama.dll"))
-            && IsPlainCandidateFile(Path.Combine(destDir, "ggml.dll"))
-            && IsPlainCandidateFile(Path.Combine(destDir, "ggml-base.dll"));
-        if (!baseOk) return false;
-        if (backend == "cuda") return IsPlainCandidateFile(Path.Combine(destDir, "ggml-cuda.dll"));
-        if (backend == "vulkan") return IsPlainCandidateFile(Path.Combine(destDir, "ggml-vulkan.dll"));
-        return true;
+        return RuntimeMatches(Path.Combine(destDir, "llama-server.exe"), backend, true, null, CancellationToken.None, true);
     }
 
     static string FindCommonZipPrefix(List<ZipArchiveEntry> entries)

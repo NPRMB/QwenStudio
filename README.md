@@ -6,9 +6,9 @@
 
 Windows 10 / 11 x64　·　NVIDIA 独显　·　中文界面　·　无审查版　·　18+
 
-<a href="https://github.com/NPRMB/QwenStudio/releases/download/v3.2.0-beta2/QwenStudio-3.2.0-beta2-Setup.exe"><img src="docs/setup.svg" width="28%" alt="下载 Windows 安装版"></a>　<a href="https://github.com/NPRMB/QwenStudio/releases/download/v3.2.0-beta2/QwenStudio-3.2.0-beta2-Windows-x64.zip"><img src="docs/portable.svg" width="28%" alt="下载免安装版"></a>　<a href="https://github.com/NPRMB/QwenStudio/releases/download/v3.2.0-beta2/QwenStudio-3.2.0-beta2-Source.zip"><img src="docs/source.svg" width="28%" alt="下载完整源码"></a>
+<a href="https://github.com/NPRMB/QwenStudio/releases/download/v3.2.0-beta3/QwenStudio-3.2.0-beta3-Setup.exe"><img src="docs/setup.svg" width="28%" alt="下载 Windows 安装版"></a>　<a href="https://github.com/NPRMB/QwenStudio/releases/download/v3.2.0-beta3/QwenStudio-3.2.0-beta3-Windows-x64.zip"><img src="docs/portable.svg" width="28%" alt="下载免安装版"></a>　<a href="https://github.com/NPRMB/QwenStudio/releases/download/v3.2.0-beta3/QwenStudio-3.2.0-beta3-Source.zip"><img src="docs/source.svg" width="28%" alt="下载完整源码"></a>
 
-[**V3.2.0 beta2 更新与校验值**](https://github.com/NPRMB/QwenStudio/releases/tag/v3.2.0-beta2)　 · 　[图文教程](docs/guide.md)　 · 　[七套主题](docs/gallery.md)　 · 　[English](README_EN.md)
+[**V3.2.0 beta3 更新与校验值**](https://github.com/NPRMB/QwenStudio/releases/tag/v3.2.0-beta3)　 · 　[图文教程](docs/guide.md)　 · 　[七套主题](docs/gallery.md)　 · 　[English](README_EN.md)
 
 </div>
 
@@ -50,7 +50,7 @@ Windows 10 / 11 x64　·　NVIDIA 独显　·　中文界面　·　无审查版
 
 </div>
 
-## 可选 AI 视觉导演（V3.2.0 beta2 新增）
+## 可选 AI 视觉导演（V3.2.0 beta3 新增）
 
 - **四层 Liquid Glass 创作体验**：主界面保留一键 `✨ AI 润色` 与 `💬 视觉导演` 入口；浮层提供 5 种工作模式（文生图、图生图、创意提案、多轮工作室、自由聊天）、3 组独立滑块（创意强度、内容强度、篇幅）以及可点击的三项提案卡片、锁定要求、分支快照、中英混/系统语言串行对比与续写定稿。完全适配 7 套主题与 3 档动效。
 - **本地与在线双引擎同构**：默认**本地引擎**按需调用 `llama.cpp (b13810)` + `Qwen4-35B-A3B-Uncensored-GGUF`，支持外部只读复用已有权重目录（绝不复制 24 GB 模型）；也支持在高级设置中手动启用**在线 OpenAI 兼容 API**（需显式确认数据出站范围，API Key 支持仅内存保存或 Windows DPAPI 加密持久化）。本地失败绝不静默切向在线接口。
@@ -58,15 +58,15 @@ Windows 10 / 11 x64　·　NVIDIA 独显　·　中文界面　·　无审查版
 
 ## 第一次使用
 
-1. 运行安装程序，或完整解压免安装版并打开 `QwenDesk.exe`。使用前请阅读声明。程序未签名，请核对 [SHA-256 清单](https://github.com/NPRMB/QwenStudio/releases/download/v3.2.0-beta2/SHA256SUMS.txt)。
+1. 运行安装程序，或完整解压免安装版并打开 `QwenDesk.exe`。使用前请阅读声明。程序未签名，请核对 [SHA-256 清单](https://github.com/NPRMB/QwenStudio/releases/download/v3.2.0-beta3/SHA256SUMS.txt)。
 2. 选择画室专用目录。复用本机 ComfyUI 时保留原目录，向导只列出还需下载的文件；第 1 步中的 AI 视觉导演卡片完全可选，跳过不影响进入画室。
 3. 保留硬件推荐和试跑校准。完成后，在提示词框输入描述，按 `Ctrl + Enter` 生成，或点击 `✨ AI 润色` / `💬 视觉导演` 精修提示词。批量结果用 `←` / `→` 切换。
 
-**V3.2.0 beta2** 新增可选 AI 视觉导演（本地 Qwen4 + 在线 OpenAI 兼容 API 双引擎同构、11 份可定制预设、显存串行协同与 120 秒空闲卸载），保留 V3.1.4 全部生图、主题、升级与安全边界。 [升级说明](UPGRADE.md) · [使用手册](README.txt) · [报告问题](https://github.com/NPRMB/QwenStudio/issues/new/choose)
+**V3.2.0 beta3** 新增可选 AI 视觉导演（本地 Qwen4 + 在线 OpenAI 兼容 API 双引擎同构、11 份可定制预设、显存串行协同与 120 秒空闲卸载），保留 V3.1.4 全部生图、主题、升级与安全边界。 [升级说明](UPGRADE.md) · [使用手册](README.txt) · [报告问题](https://github.com/NPRMB/QwenStudio/issues/new/choose)
 
 [![Windows 构建与离线检查](https://github.com/NPRMB/QwenStudio/actions/workflows/build-test.yml/badge.svg)](https://github.com/NPRMB/QwenStudio/actions/workflows/build-test.yml)
 
-离线测试套件通过 **299/299** 项断言（43 项既有生图/驱动/发现断言 + 256 项视觉导演规则/协议/并发断言），Python V5 ↔ C# 对比 3,200 组合 + 369 扩展场景 0 差异；在 GTX 1070 8 GB 独立测试目录中完成 Qwen4 冷/热推理（15.58–16.86 tok/s）、1.56 s 显存交接、1024×1024 生图（167.51 s，PNG 零对话泄漏）及 16 组 WPF 主题/DPI 窗口验收（全新机器交互式安装界面与 RTX 3060/4080 实机待用户硬件实测）。主题和编辑动图采集自历史实机截图顺序播放，横幅为单独制作的品牌插画。
+Beta3 已通过 353 项离线检查。与 Python V5 逐项对比，3,200 种组合与 369 个扩展场景一致。在 GTX 1070 8 GB 上复测了本地文字推理、显存交接和 1024×1024 出图。更多测试边界见 [升级说明](UPGRADE.md)。
 
 这是独立开发的非官方项目。MIT 许可适用于画室自身代码，模型和第三方依赖适用各自条款。模型仅限非商业研究与评估，商业使用需另行授权。[许可详情](NOTICE.txt)
 
@@ -76,14 +76,14 @@ Windows 10 / 11 x64　·　NVIDIA 独显　·　中文界面　·　无审查版
 
 Windows x64 / NVIDIA 独显专用的 WPF 本地生图前端和首次启动向导。界面、环境检测、安装编排、任务 API 客户端和资源管理代码在本目录。无需 Visual Studio，源码包不含本机配置、私有图片、权重、Python 或 ComfyUI 运行环境。
 
-## V3.2.0 beta2 发行文件
+## V3.2.0 beta3 发行文件
 
 | 文件 | 用途 |
 |---|---|
-| [QwenStudio-3.2.0-beta2-Setup.exe](https://github.com/NPRMB/QwenStudio/releases/download/v3.2.0-beta2/QwenStudio-3.2.0-beta2-Setup.exe) | 中文安装向导、当前用户快捷方式、覆盖升级、Windows 卸载入口 |
-| [QwenStudio-3.2.0-beta2-Windows-x64.zip](https://github.com/NPRMB/QwenStudio/releases/download/v3.2.0-beta2/QwenStudio-3.2.0-beta2-Windows-x64.zip) | 解压后启动，保留原来的免安装环境向导 |
-| [QwenStudio-3.2.0-beta2-Source.zip](https://github.com/NPRMB/QwenStudio/releases/download/v3.2.0-beta2/QwenStudio-3.2.0-beta2-Source.zip) | 画室、视觉导演与安装器源码、11 份预设、素材、编译脚本、许可与开发交接 |
-| [SHA256SUMS.txt](https://github.com/NPRMB/QwenStudio/releases/download/v3.2.0-beta2/SHA256SUMS.txt) | 三个发行文件的 SHA-256 |
+| [QwenStudio-3.2.0-beta3-Setup.exe](https://github.com/NPRMB/QwenStudio/releases/download/v3.2.0-beta3/QwenStudio-3.2.0-beta3-Setup.exe) | 中文安装向导、当前用户快捷方式、覆盖升级、Windows 卸载入口 |
+| [QwenStudio-3.2.0-beta3-Windows-x64.zip](https://github.com/NPRMB/QwenStudio/releases/download/v3.2.0-beta3/QwenStudio-3.2.0-beta3-Windows-x64.zip) | 解压后启动，保留原来的免安装环境向导 |
+| [QwenStudio-3.2.0-beta3-Source.zip](https://github.com/NPRMB/QwenStudio/releases/download/v3.2.0-beta3/QwenStudio-3.2.0-beta3-Source.zip) | 画室、视觉导演与安装器源码、11 份预设、素材、编译脚本、许可与开发交接 |
+| [SHA256SUMS.txt](https://github.com/NPRMB/QwenStudio/releases/download/v3.2.0-beta3/SHA256SUMS.txt) | 三个发行文件的 SHA-256 |
 
 同一轮完整发布使用同一个 QwenDesk.exe。两个版本都不含生图模型、文字模型、llama.cpp、Python 或完整 ComfyUI。来源和使用范围见 [组件说明](NOTICE.txt)。软件未签名，请核实发行来源。
 

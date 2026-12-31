@@ -21,7 +21,39 @@ internal sealed class SseParser
     public int CompletionTokens { get; private set; }
     public double PredictedPerSecond { get; private set; }
     public int PredictedN { get; private set; }
-    public bool IsCleanlyCompleted { get { return SawDone || !string.IsNullOrEmpty(LastFinishReason); } }
+    public bool IsCleanlyCompleted { get { return !reasoning && (SawDone || !string.IsNullOrEmpty(LastFinishReason)); } }
+
+    bool reasoning;
+    string pending = "";
+    string VisibleText(string fragment, bool finish)
+    {
+        var visible = new StringBuilder();
+        pending += fragment;
+        int offset = 0;
+        while (offset < pending.Length)
+        {
+            string tag = reasoning ? "</think>" : "<think>";
+            int next = pending.IndexOf('<',offset);
+            if (next < 0)
+            {
+                if (!reasoning) visible.Append(pending,offset,pending.Length-offset);
+                offset = pending.Length;
+                break;
+            }
+            if (!reasoning) visible.Append(pending,offset,next-offset);
+            offset = next;
+            if (pending.Length-offset < tag.Length && tag.StartsWith(pending.Substring(offset),StringComparison.OrdinalIgnoreCase)) break;
+            if (String.Compare(pending,offset,tag,0,tag.Length,StringComparison.OrdinalIgnoreCase)==0)
+            {
+                reasoning = !reasoning;
+                offset += tag.Length;
+            }
+            else { if (!reasoning) visible.Append('<'); offset++; }
+        }
+        pending = pending.Substring(offset);
+        if (finish && !reasoning) { visible.Append(pending); pending = ""; }
+        return visible.ToString();
+    }
 
     public SseParser()
     {
@@ -126,6 +158,8 @@ internal sealed class SseParser
 
             if (string.Equals(payload, "[DONE]", StringComparison.Ordinal))
             {
+                string tail = VisibleText("", true);
+                if (tail.Length > 0) results.Add(new TextStreamChunk { Delta = tail });
                 SawDone = true;
                 results.Add(new TextStreamChunk { IsDone = true });
                 return;
@@ -263,8 +297,8 @@ internal sealed class SseParser
                                 string content = contentObj as string;
                                 if (!string.IsNullOrEmpty(content))
                                 {
-                                    chunk.Delta = content;
-                                    hasData = true;
+                                    chunk.Delta = VisibleText(content,false);
+                                    hasData |= chunk.Delta.Length > 0;
                                 }
                             }
                         }

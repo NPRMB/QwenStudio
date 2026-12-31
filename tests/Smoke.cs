@@ -88,6 +88,7 @@ internal static partial class Smoke
                 Simulate(false); Simulate(true);
                 DiscoveryTests(); ImportSmoke();
                 DirectorTests.RunAll();
+            Desk.RegressionSuite();
                 return 0;
             }
             if(args[0]=="--discover" || args[0]=="--discover-modern"){

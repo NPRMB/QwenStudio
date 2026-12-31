@@ -105,6 +105,22 @@ internal sealed class RemoteOpenAiClient : ITextInferenceClient
         };
     }
 
+    internal static string Endpoint(string value)
+    {
+        string url, models;
+        return NormalizeAndValidateEndpoint(value, out url, out models).Length == 0 ? url : "";
+    }
+
+    internal RemoteOpenAiClient Freeze()
+    {
+        var settings = GetSettingsSafe().Clone();
+        var keys = new SecretStore("");
+        string endpoint = Endpoint(settings.OnlineBaseUrl);
+        keys.Bind(endpoint);
+        keys.SetSessionKey(secretStore == null ? "" : secretStore.KeyFor(endpoint));
+        return new RemoteOpenAiClient(() => settings, keys);
+    }
+
     public static string NormalizeAndValidateEndpoint(string baseUrl, out string chatCompletionsUrl, out string modelsUrl)
     {
         chatCompletionsUrl = "";
@@ -121,6 +137,8 @@ internal sealed class RemoteOpenAiClient : ITextInferenceClient
         if (!string.IsNullOrEmpty(uri.UserInfo))
             return "在线 API 地址不得包含内嵌用户名或密码。";
 
+        if (!string.IsNullOrEmpty(uri.Query))
+            return "地址请勿包含查询参数，请在专用密钥框中填写密钥。";
         if (!string.IsNullOrEmpty(uri.Fragment))
             return "在线 API 地址不应包含 # 片段标识。";
 
@@ -520,6 +538,12 @@ internal sealed class RemoteOpenAiClient : ITextInferenceClient
             return false;
         }
 
+        if (!s.Enabled || !s.OnlineDataScopeAccepted || s.ApprovedEndpoint != chatUrl)
+        {
+            errKind = TextBackendErrorKind.AuthError;
+            errMsg = "请先确认当前服务地址和发送范围。";
+            return false;
+        }
         Uri parsed = new Uri(chatUrl);
         isLoopback = parsed.IsLoopback;
 
@@ -531,7 +555,7 @@ internal sealed class RemoteOpenAiClient : ITextInferenceClient
             return false;
         }
 
-        apiKey = secretStore != null ? (secretStore.GetEffectiveKey() ?? "") : "";
+        apiKey = secretStore != null ? secretStore.KeyFor(chatUrl) : "";
         if (!isLoopback && string.IsNullOrWhiteSpace(apiKey))
         {
             errKind = TextBackendErrorKind.AuthError;

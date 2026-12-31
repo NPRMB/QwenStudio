@@ -46,6 +46,7 @@ internal sealed class CompareExecutionResult
     public bool WasProposalTurn;
     public bool ReplaceLastTurn;
     public bool Cancelled;
+    public bool? SourceEdit;
     public List<CompareCandidate> Candidates = new List<CompareCandidate>();
     public List<RequestRecord> AllRecords = new List<RequestRecord>();
 }
@@ -68,6 +69,11 @@ internal sealed class DirectorSession
             HistoryTurn last = State.History[State.History.Count - 1];
             return last != null ? (last.AssistantText ?? "") : "";
         }
+    }
+
+    internal DirectorSession(DirectorState initial) : this()
+    {
+        State = initial.DeepClone();
     }
 
     public DirectorSession()
@@ -137,6 +143,7 @@ internal sealed class DirectorSession
         State.ConfirmedDraftId = "";
         State.SelectedProposal = "";
         State.SelectedProposalTurnId = "";
+        ResetInherited();
         State.BranchName = "主线";
         LastRequests.Clear();
     }
@@ -333,10 +340,21 @@ internal sealed class DirectorSession
             throw new InvalidOperationException("当前没有可续写的上一条稿件。");
 
         HistoryTurn last = State.History[State.History.Count - 1];
+        if (State.SelectedProposalTurnId == last.DraftId) ClearSelectedProposal();
+        last.DraftId = Guid.NewGuid().ToString("N");
         last.AssistantText = PromptComposer.JoinContinuation(last.AssistantText, appendedText);
         if (!string.IsNullOrEmpty(requestId)) last.SourceRequestId = requestId;
         if (finishReason != null) last.FinishReason = finishReason;
         Revision++;
+    }
+
+    void ResetInherited()
+    {
+        if (State.IntensitySource == IntensitySourceKind.ProposalInherited)
+        {
+            State.Intensity = 0;
+            State.IntensitySource = IntensitySourceKind.Auto;
+        }
     }
 
     public ProposalParseResult ChooseProposal(string number)
@@ -374,9 +392,11 @@ internal sealed class DirectorSession
         if (!parsed.Success) return parsed;
 
         string chosen = parsed.Items[key];
+        if (State.ConfirmedDraftId == last.DraftId && State.ConfirmedDraft != chosen) Unconfirm();
         State.SelectedProposal = chosen;
         State.SelectedProposalTurnId = last.DraftId ?? "";
 
+        ResetInherited();
         if (State.Intensity == 0)
         {
             int detected = PromptComposer.DetectSingleAutoTier(chosen);
@@ -397,9 +417,11 @@ internal sealed class DirectorSession
         if (string.IsNullOrEmpty(cleaned))
             throw new ArgumentException("请输入你选定的方案描述。", "text");
 
+        if (State.History.Count > 0 && State.ConfirmedDraftId == State.History.Last().DraftId && State.ConfirmedDraft != cleaned) Unconfirm();
         State.SelectedProposal = cleaned;
         State.SelectedProposalTurnId = State.History.Count > 0 ? (State.History[State.History.Count - 1].DraftId ?? "") : "";
 
+        ResetInherited();
         if (State.Intensity == 0)
         {
             int detected = PromptComposer.DetectSingleAutoTier(cleaned);
@@ -415,6 +437,7 @@ internal sealed class DirectorSession
 
     public void ClearSelectedProposal()
     {
+        ResetInherited();
         State.SelectedProposal = "";
         State.SelectedProposalTurnId = "";
         Revision++;
@@ -425,7 +448,8 @@ internal sealed class DirectorSession
         if (State.History.Count == 0)
             throw new InvalidOperationException("当前没有可确认的稿件。");
         HistoryTurn last = State.History[State.History.Count - 1];
-        State.ConfirmedDraft = last.AssistantText;
+        if (last.WasProposalTurn && (State.SelectedProposalTurnId != last.DraftId || String.IsNullOrWhiteSpace(State.SelectedProposal))) return;
+        State.ConfirmedDraft = last.WasProposalTurn ? State.SelectedProposal : last.AssistantText;
         State.ConfirmedDraftId = last.DraftId ?? "";
         Revision++;
     }
@@ -461,6 +485,7 @@ internal sealed class DirectorSession
                 || string.IsNullOrEmpty(State.SelectedProposalTurnId)
                 || string.Equals(State.SelectedProposalTurnId, popped.DraftId, StringComparison.Ordinal)))
         {
+            ResetInherited();
             State.SelectedProposal = "";
             State.SelectedProposalTurnId = "";
             clearedSelection = true;
@@ -484,6 +509,7 @@ internal sealed class DirectorSession
             && (string.IsNullOrEmpty(State.SelectedProposalTurnId)
                 || string.Equals(State.SelectedProposalTurnId, popped.DraftId, StringComparison.Ordinal)))
         {
+            ResetInherited();
             State.SelectedProposal = "";
             State.SelectedProposalTurnId = "";
         }
@@ -570,6 +596,13 @@ internal sealed class DirectorSession
             result.WasProposalTurn,
             result.ReplaceLastTurn);
 
+        if (cand.Record != null && cand.Record.Plan != null)
+        {
+            var turn = State.History.Last();
+            turn.PromptVersion = cand.Record.Plan.PromptRevision;
+            turn.ReferenceVersion = cand.Record.Plan.ReferenceRevision;
+            turn.SourceEdit = result.SourceEdit;
+        }
         if (result.Dimension == "输出")
         {
             SetOutputLanguage(cand.Key);
@@ -602,7 +635,7 @@ internal sealed class DirectorSession
         string expandedUserText;
         ResolveTurnInputs(snap, frozen, action, rawInput, isRetry, out past, out resolvedAction, out expandedUserText);
 
-        if (allowModelLoad && client.IsLocal && !client.IsReady)
+        if (allowModelLoad && client.IsLocal)
         {
             await client.EnsureReadyAsync(frozen.Runtime, onStage, token).ConfigureAwait(false);
         }
@@ -798,7 +831,7 @@ internal sealed class DirectorSession
                 string chunk = contComp.Text ?? "";
                 if (string.IsNullOrWhiteSpace(chunk) || IsDuplicateContinuation(accumulated, chunk))
                 {
-                    isCut = false;
+                    isCut = true;
                     break;
                 }
 
@@ -833,6 +866,8 @@ internal sealed class DirectorSession
                 bool wasProposal = PromptComposer.IsProposalTurn(frozen, resolvedAction, past.Count);
                 CommitNormalTurn(expandedUserText, finalText, lastReqId, lastFinish, resolvedAction, wasProposal, isRetry);
                 HistoryTurn added = State.History[State.History.Count - 1];
+                added.PromptVersion = promptRev;
+                added.ReferenceVersion = refRev;
                 result.AssistantText = added.AssistantText;
                 result.DraftId = added.DraftId;
                 result.Committed = true;
@@ -1060,7 +1095,7 @@ internal sealed class DirectorSession
                     string chunk = contComp.Text ?? "";
                     if (string.IsNullOrWhiteSpace(chunk) || IsDuplicateContinuation(acc, chunk))
                     {
-                        isCut = false;
+                        isCut = true;
                         break;
                     }
 
@@ -1072,6 +1107,7 @@ internal sealed class DirectorSession
 
                 if (result.Cancelled) break;
 
+                if (isCut && !cand.Incomplete) { cand.Incomplete = true; cand.ErrorMessage = "达到输出上限，未生成完整版本。"; }
                 cand.Text = acc.Trim();
                 if (string.IsNullOrWhiteSpace(cand.Text) && string.IsNullOrEmpty(cand.ErrorMessage))
                 {

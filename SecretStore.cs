@@ -16,6 +16,24 @@ internal sealed class SecretStore
     readonly string configDir;
     readonly string secretPath;
     string sessionKey = "";
+    string boundEndpoint = "";
+    bool explicitKey;
+    byte[] KeyEntropy { get { return boundEndpoint == "" ? Entropy : Encoding.UTF8.GetBytes("QwenStudio.Director.v2|" + boundEndpoint); } }
+
+    public void Bind(string endpoint)
+    {
+        lock (gate)
+        {
+            if (boundEndpoint == endpoint) return;
+            sessionKey = "";
+            explicitKey = false;
+            boundEndpoint = endpoint;
+        }
+    }
+    public string KeyFor(string endpoint)
+    {
+        lock (gate) return endpoint != "" && boundEndpoint == endpoint ? GetEffectiveKey() : "";
+    }
 
     public SecretStore(string configDir)
     {
@@ -54,7 +72,7 @@ internal sealed class SecretStore
     {
         lock (gate)
         {
-            if (!string.IsNullOrEmpty(sessionKey)) return sessionKey;
+            if (explicitKey || !string.IsNullOrEmpty(sessionKey)) return sessionKey;
             return TryReadPersistedKeyLocked();
         }
     }
@@ -63,6 +81,7 @@ internal sealed class SecretStore
     {
         lock (gate)
         {
+            explicitKey = true;
             sessionKey = string.IsNullOrWhiteSpace(apiKey) ? "" : apiKey.Trim();
         }
     }
@@ -83,7 +102,7 @@ internal sealed class SecretStore
             string tmp = secretPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
-                cipher = ProtectedData.Protect(plain, Entropy, DataProtectionScope.CurrentUser);
+                cipher = ProtectedData.Protect(plain, KeyEntropy, DataProtectionScope.CurrentUser);
                 File.WriteAllBytes(tmp, cipher);
                 if (File.Exists(secretPath))
                 {
@@ -191,7 +210,7 @@ internal sealed class SecretStore
         try
         {
             cipher = File.ReadAllBytes(secretPath);
-            plain = ProtectedData.Unprotect(cipher, Entropy, DataProtectionScope.CurrentUser);
+            plain = ProtectedData.Unprotect(cipher, KeyEntropy, DataProtectionScope.CurrentUser);
             string key = Encoding.UTF8.GetString(plain).Trim();
             return key;
         }

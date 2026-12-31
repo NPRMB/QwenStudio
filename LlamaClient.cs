@@ -48,6 +48,11 @@ internal sealed class LlamaClient : ITextInferenceClient
         }
     }
 
+    internal bool Matches(RuntimeOptions options)
+    {
+        lock (stateGate) return readyVerified && requestedRuntime != null && !requestedRuntime.RequiresReload(options);
+    }
+
     public int EffectiveContext
     {
         get
@@ -115,8 +120,11 @@ internal sealed class LlamaClient : ITextInferenceClient
 
         token.ThrowIfCancellationRequested();
 
-        TextEnvironmentScan assets = getAssets != null ? getAssets() : null;
-        ValidateAssetsForLaunch(assets, desired, onProgress, token);
+        var assets = await Task.Run(() => {
+            var scan = getAssets != null ? getAssets() : null;
+            ValidateAssetsForLaunch(scan, desired, onProgress, token);
+            return scan;
+        }, token).ConfigureAwait(false);
 
         List<string> candidates = ResolveBackendCandidates(assets, desired.Backend);
         if (candidates.Count == 0)
@@ -130,6 +138,13 @@ internal sealed class LlamaClient : ITextInferenceClient
         {
             string backendName = candidates[cIdx];
             string exePath = assets.BackendExePaths[backendName];
+            if (!await Task.Run(() => TextAssets.RuntimeMatches(exePath,backendName,true,
+                (m,n) => SafeInvoke(onProgress,m+" "+n+"%"),token,true), token).ConfigureAwait(false))
+            {
+                lastError = new IOException("运行程序或 DLL 与 b13810 基线不一致，请重新部署。");
+                lastKind = TextBackendErrorKind.CorruptFile;
+                continue;
+            }
             string attemptKv = desired.KvMode;
             int attemptCtx = desired.Context;
             int portRetries = 0;

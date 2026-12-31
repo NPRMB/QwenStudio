@@ -45,7 +45,7 @@ jobs:
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $extract = (Join-Path (Resolve-Path ..).Path 'source-verify')
-          [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path '..\dist-ci\QwenStudio-3.2.0-Source.zip').Path, $extract)
+          [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path '..\dist-ci\QwenStudio-3.2.0-beta3-Source.zip').Path, $extract)
           $srcDir = Join-Path $extract 'src'
           Push-Location $srcDir
           try {

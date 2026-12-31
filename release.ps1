@@ -5,8 +5,8 @@ param(
  [string]$Destination=(Join-Path $PSScriptRoot '..\dist')
 )
 $ErrorActionPreference='Stop'
-$version='3.2.0-beta2'
-$displayVersion='V3.2.0 beta2'
+$version='3.2.0-beta3'
+$displayVersion='V3.2.0 beta3'
 $stem="QwenStudio-$version"
 $src=(Resolve-Path -LiteralPath $PSScriptRoot).Path
 $work=Join-Path (Split-Path $src) ('build\release-'+[Guid]::NewGuid().ToString('N').Substring(0,8))

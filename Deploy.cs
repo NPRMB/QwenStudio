@@ -86,7 +86,7 @@ internal static partial class Deploy
             Marked(Path.Combine(p.Home,@"Studio\.studio-v3"),"QwenStudio 3") &&
             PlainFile(Path.Combine(folder,"recommended.json")) &&
             entries.All(x=>new[]{"hardware.json","models.json","environment.json","recommended.json",
-                "settings.json","director.json","director.secret","DirectorPresets"}.Contains(Path.GetFileName(x))))known=true;
+                "settings.json","director.json","director.secret","DirectorPresets","VerifiedFiles"}.Contains(Path.GetFileName(x))))known=true;
         if(!known&&!preSetupStudio)throw new IOException(name+" 已有其他内容，无法确认属于画室。请选择独立空目录。");
         if(name=="Studio"){
             foreach(string rel in new[]{@"tools\wheels","Scenes",@"runtime\sessions",@"runtime\temp",@"runtime\llm-sessions"}){

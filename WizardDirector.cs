@@ -16,7 +16,8 @@ internal static partial class Wizard
     {
         CancellationTokenSource directorScanCts;
         TextEnvironmentScan directorScan;
-        bool directorUserToggled;
+        bool legacyHome;
+
         bool directorScanning;
         int directorScanAttempt;
 
@@ -26,12 +27,13 @@ internal static partial class Wizard
             if (chk == null) return;
 
             chk.Checked += delegate {
-                directorUserToggled = true;
+
                 Visible("directorSetupPanel", true);
                 if (directorScan == null && !directorScanning) RunDirectorScan(false);
             };
             chk.Unchecked += delegate {
-                directorUserToggled = true;
+
+                DisposeDirectorStep();
                 Visible("directorSetupPanel", false);
             };
 
@@ -56,6 +58,8 @@ internal static partial class Wizard
             {
                 string cfgDir = string.IsNullOrWhiteSpace(plan.Home) ? "" : Path.Combine(plan.Home, "Config");
                 DirectorSettings existing = DirectorSettings.Load(cfgDir);
+                legacyHome = File.Exists(Path.Combine(cfgDir,"recommended.json")) && !File.Exists(DirectorSettings.FilePath(cfgDir));
+                if (File.Exists(DirectorSettings.FilePath(cfgDir))) chk.IsChecked = existing.Enabled;
                 if (string.IsNullOrWhiteSpace(Box("directorFolder").Text))
                 {
                     if (!string.IsNullOrWhiteSpace(existing.ModelsRoot))
@@ -66,13 +70,13 @@ internal static partial class Wizard
             }
             catch (Exception) { }
 
-            RunDirectorScan(false);
+            if (chk.IsChecked == true) RunDirectorScan(false);
         }
 
         void RefreshDirectorQuickProbeIfIdle()
         {
             if (closed || step != 1 || directorScanning) return;
-            if (UI<CheckBox>("enableDirectorSetup") == null) return;
+            if (UI<CheckBox>("enableDirectorSetup").IsChecked != true) return;
             RunDirectorScan(false);
         }
 
@@ -157,14 +161,16 @@ internal static partial class Wizard
             string downloadsPath = (Box("downloads").Text ?? "").Trim();
             string customFolder = (Box("directorFolder").Text ?? "").Trim();
             string modelsHint = customFolder;
-            string runtimeHint = customFolder;
+            string runtimeHint = directorScan != null && customFolder == directorScan.ModelsRoot ? directorScan.RuntimeRoot : "";
             try
             {
-                if (string.IsNullOrWhiteSpace(customFolder) && !string.IsNullOrWhiteSpace(homePath))
+                if (!string.IsNullOrWhiteSpace(homePath))
                 {
                     var saved = DirectorSettings.Load(Path.Combine(homePath, "Config"));
-                    modelsHint = saved.ModelsRoot ?? "";
-                    runtimeHint = saved.RuntimeRoot ?? "";
+                    if (string.IsNullOrWhiteSpace(customFolder)) modelsHint = saved.ModelsRoot ?? "";
+                    if (string.IsNullOrWhiteSpace(runtimeHint)) runtimeHint = saved.RuntimeRoot ?? "";
+                    if (!String.IsNullOrWhiteSpace(customFolder) && (Directory.Exists(Path.Combine(customFolder,"cuda")) || Directory.Exists(Path.Combine(customFolder,"runtime"))))
+                        runtimeHint = customFolder;
                 }
             }
             catch (Exception) { }
@@ -221,7 +227,7 @@ internal static partial class Wizard
         {
             if (scan == null) return;
 
-            bool allReady = scan.WeightsReady && scan.AnyRuntimeReady;
+            bool allReady = scan.WeightsReady && scan.AnyRuntimeReady && scan.RepairReady;
             string originLabel = scan.Origin == AssetOriginKind.External
                 ? "External · 原位复用 0 B 复制"
                 : scan.Origin == AssetOriginKind.AppOwned ? "AppOwned" : "待配置";
@@ -230,11 +236,6 @@ internal static partial class Wizard
             {
                 L("directorQuickBadge").Text = "✓ 已复用本地模型 (" + originLabel + ")";
                 L("directorQuickBadge").Foreground = Color("accent");
-                if (!directorUserToggled)
-                {
-                    UI<CheckBox>("enableDirectorSetup").IsChecked = true;
-                    Visible("directorSetupPanel", true);
-                }
             }
             else if (scan.WeightsReady || scan.AnyRuntimeReady)
             {
@@ -408,7 +409,8 @@ internal static partial class Wizard
                             string configDir = Path.Combine(homePath, "Config");
                             Directory.CreateDirectory(configDir);
                             DirectorSettings cfg = DirectorSettings.Load(configDir);
-                            cfg.OnboardingCompleted = true;
+                            cfg.Enabled = legacyHome;
+                            cfg.OnboardingCompleted = !legacyHome;
                             DirectorSettings.Save(configDir, cfg);
                         }
                         catch (Exception) { }
@@ -448,7 +450,8 @@ internal static partial class Wizard
                         {
                             // Extract ONLY runtime ZIPs into <Home>\TextEngine\runtime when >= 4 GB free.
                             bool extractedAny = TryExtractFoundRuntimeZips(homePath, downloadsPath, customFolder, token);
-                            if (extractedAny)
+                            scan = TextAssets.ProbeQuick(homePath, downloadsPath, cfg.ModelsRoot, Path.Combine(appTextEngine,"runtime"));
+                            if (extractedAny && scan.AnyRuntimeReady)
                             {
                                 cfg.RuntimeRoot = Path.Combine(appTextEngine, "runtime");
                                 cfg.RuntimeOrigin = "app_owned";
@@ -457,7 +460,7 @@ internal static partial class Wizard
 
                         DirectorSettings.Save(configDir, cfg);
 
-                        if (scan.WeightsReady && (scan.AnyRuntimeReady || cfg.RuntimeOrigin == "app_owned"))
+                        if (scan.WeightsReady && scan.AnyRuntimeReady && (!cfg.RepairLora || scan.RepairReady))
                         {
                             string originNote = cfg.ModelsOrigin == "external" ? "External · 原位复用 0 B 复制" : "AppOwned";
                             return "\nAI 视觉导演：已就绪（" + originNote + "）。";
@@ -510,10 +513,7 @@ internal static partial class Wizard
                     }
                     if (zipPath == null) continue;
 
-                    Directory.CreateDirectory(textEngineRoot);
-                    string marker = Path.Combine(textEngineRoot, ".qwen-data-v3");
-                    if (!File.Exists(marker))
-                        File.WriteAllText(marker, "QwenDesk portable engine 3", new UTF8Encoding(false));
+                    if (Deploy.CheckHome(new Plan { Home = homePath }) != "") return false;
 
                     TextAssets.ExtractRuntimePackIfNeeded(zipPath, spec, runtimeDir, null, token);
                     extractedAny = true;
