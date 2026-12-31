@@ -31,7 +31,7 @@ internal static partial class Wizard
         readonly DispatcherTimer folderTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         readonly DispatcherTimer diskTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         readonly int[] sizes = { 512, 768, 1024, 1536, 2048 };
-        readonly string[] stages = { "硬件与配置", "检测与复用", "部署与自检", "准备就绪" };
+        readonly string[] stages = { "硬件与配置", "生图模型", "视觉导演 · 可选", "部署与自检", "准备就绪" };
 
         Item[] items;
         Rig[] cards;
@@ -149,6 +149,11 @@ internal static partial class Wizard
             B("next").Click+=delegate {Next();};
             B("back").Click+=delegate {Back();};
             SetupDirectorStep();
+            B("quickHelp").Click+=delegate{
+                bool show=L("quickGuide").Visibility!=Visibility.Visible;
+                Visible("quickGuide",show);
+                B("quickHelp").Content=show?"收起指南":"查看功能指南";
+            };
             UI<Border>("track").SizeChanged+=delegate {Progress(percent);};
             folderTimer.Tick+=delegate {WatchFolder();};
             diskTimer.Tick+=delegate {diskTimer.Stop();RefreshSpace();};
@@ -373,25 +378,27 @@ internal static partial class Wizard
         void Buttons()
         {
             var next=B("next");var back=B("back");
-            next.Content=step==0?"检查所需文件":step==1?"开始配置":step==2?"重新检测":"进入画室";
+            next.Content=step==0?"检查所需文件":step==1?"下一步":step==2?(directorChoice==2?"跳过并开始配置":"开始配置"):step==3?"重新检测":"进入画室";
             back.Content=Running ? (operation.IsCancellationRequested?"正在取消…":installing?"取消配置":"停止检测"):
-                step==0?"退出":step==1?"上一步":step==2?"修改方案":"暂不启动";
-            next.IsEnabled=!Running && (step==0?canContinue&&!detecting:step==1?Ready:step!=2||installFailed);
+                step==0?"退出":step<=2?"上一步":step==3?"修改方案":"暂不启动";
+            next.IsEnabled=!Running && (step==0?canContinue&&!detecting:step==1?Ready:step!=3||installFailed);
             back.IsEnabled=!Running || !operation.IsCancellationRequested;
             UI<StackPanel>("config").IsEnabled=!Running && !detecting;
             foreach(string name in new[]{"downloads","browseDownloads","pickImport","removeImport","usePortable","rescan"})
                 UI<Control>(name).IsEnabled=!Running;
-            Visible("next",step!=2||installFailed);
+            Visible("next",step!=3||installFailed);
         }
         void SetStep(int target)
         {
             step=target;
-            if(step!=1){folderTimer.Stop();DisposeDirectorStep();}
-            var pages=new[]{"config","prepare","installing","ready"};
-            var titles=new[]{"选择本机配置","检查本机资源","配置本地环境","可以开始创作了"};
+            if(step!=1)folderTimer.Stop();
+            if(step!=2)DisposeDirectorStep();
+            var pages=new[]{"config","prepare","directorPage","installing","ready"};
+            var titles=new[]{"选择本机配置","检查生图资源","AI 视觉导演   ·   可选","配置本地环境","可以开始创作了"};
             var descriptions=new[]{
                 "根据显卡和内存推荐模型。通过检查后，画室会记住这套配置。",
                 "优先复用本机文件。缺项时自动扫描各固定盘，可随时停止并保留已找到的项目。",
+                "把简单想法写成生图提示词。支持一键润色、创意提案、多轮精修和版本对比。",
                 "保留原始下载文件，配置期间请不要移动安装目录。",
                 "以后启动时直接使用已保存的本机方案。"};
             L("heading").Text=titles[step];
@@ -399,7 +406,7 @@ internal static partial class Wizard
             for(int i=0;i<pages.Length;i++)Visible(pages[i],i==step);
             var rail=UI<StackPanel>("stages");
             rail.Children.Clear();
-            for(int i=0;i<4;i++)
+            for(int i=0;i<pages.Length;i++)
             {
                 var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,18)};
                 var number=new Border { Width=27,Height=27,CornerRadius=new CornerRadius(14),BorderThickness=new Thickness(1),
@@ -414,12 +421,14 @@ internal static partial class Wizard
                     FontWeight=i==step?FontWeights.DemiBold:FontWeights.Normal});
                 rail.Children.Add(row);
             }
-            Progress(step==3?100:step==2?0:step==1?33:10);
+            Progress(step==4?100:step==3?0:step==2?50:step==1?25:10);
             ClearError();
             UI<ScrollViewer>("body").ScrollToTop();
             if(step==0)UpdateProfile();
-            if(step==1){SourceChanged();OnEnterDirectorStep();}
-            if(step==3)Footer("已保存本机方案。");
+            Visible("body",step!=2);
+            if(step==1)SourceChanged();
+            if(step==2)OnEnterDirectorStep();
+            if(step==4)Footer("已保存本机方案。");
             Buttons();
         }
 
@@ -440,16 +449,18 @@ internal static partial class Wizard
                     if(!String.IsNullOrWhiteSpace(error))throw new IOException(error);
                     SetStep(1); Scan(false);
                 }
-                else if(step==1 && Ready && ConfirmSource()) Install();
-                else if(step==2 && installFailed){SetStep(1); Scan(false);}
-                else if(step==3) win.DialogResult=true;
+                else if(step==1 && Ready && ConfirmSource()) SetStep(2);
+            else if(step==2 && Ready && AcceptDirectorPage()) Install();
+                else if(step==3 && installFailed){SetStep(1); Scan(false);}
+                else if(step==4) win.DialogResult=true;
             }
             catch(Exception ex){ShowError("请检查配置",ex);}
         }
         void Back()
         {
             if(Running){RequestStop(false);return;}
-            if(step==0||step==3){win.DialogResult=false;return;}
+            if(step==2){SetStep(1); Scan(false);return;}
+            if(step==0||step==4){win.DialogResult=false;return;}
             SetStep(0);
         }
         void RequestStop(bool close)
@@ -620,7 +631,7 @@ internal static partial class Wizard
             DisposeDirectorStep();
             installFailed=false;
             StartOperation(true);
-            SetStep(2);
+            SetStep(3);
             L("phase").Text="01   配置运行环境";
             L("phaseDetail").Text="正在检查已校验的文件…";
             L("phaseTip").Text=plan.BindExternal?"复用已有 Python 和模型，只在画室目录保存数据。":"准备内置 Python 和模型，请勿移动下载文件。";
@@ -644,9 +655,10 @@ internal static partial class Wizard
                 attempt++;
                 L("readyGpu").Text=plan.Hardware.Gpu;
                 L("readyModel").Text=Catalog.Get(plan.ModelId).Label+"    ·    "+Catalog.Get(plan.EncoderId).Label+"    ·    "+result.Size+" × "+result.Size;
-                L("summary").Text=result.Summary+directorSummary;
+                L("summary").Text=result.Summary;
+                L("directorSummary").Text=directorSummary.Trim().Replace("AI 视觉导演：","").Replace("AI 视觉导演 · ","");
                 L("readyFolder").Text=(plan.Shared?"直接复用  ·  "+plan.Runtime+"\n":"独立部署  ·  ")+plan.Home;
-                SetStep(3);
+                SetStep(4);
             }
             catch(OperationCanceledException)
             {

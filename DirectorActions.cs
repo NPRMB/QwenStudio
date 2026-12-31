@@ -67,8 +67,7 @@ internal sealed partial class Desk
         }
     }
 
-    bool restoreMode;
-    int restoreRevision, scanTicket;
+    int scanTicket;
     bool LocalReady(TextEnvironmentScan scan)
     {
         return scan != null && scan.WeightsReady && (!directorSettings.RepairLora || scan.RepairReady)
@@ -124,13 +123,13 @@ internal sealed partial class Desk
                 generate ? "覆盖并生成" : "覆盖当前内容", () => {
                     CloseDirectorModal();
                     if (Busy || loadingRefs || TextWorking || (generate && !online)) return;
-                    ApplyPromptFromDirector(turn.AssistantText.Trim(),target,true);
+                    ApplyPromptFromDirector(turn.AssistantText.Trim(),target);
                     CloseDirector();
                     if (generate) Generate();
                 }, "取消", CloseDirectorModal);
             return false;
         }
-        ApplyPromptFromDirector(turn.AssistantText.Trim(),target,true);
+        ApplyPromptFromDirector(turn.AssistantText.Trim(),target);
         CloseDirector();
         return true;
     }

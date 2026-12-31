@@ -80,7 +80,8 @@ internal static partial class Smoke
     {
         try {
             var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
-            if(args.Length==0){
+            if(args.Length==1 && args[0]=="--beta2"){ Desk.OnlyBeta2(); return 0; }
+        if(args.Length==0){
                 Assert(Catalog.All.Select(a=>a.Id).Distinct().Count()==Catalog.All.Length,"unique IDs");
                 Assert(Catalog.All.Where(a=>a.Kind=="model"||a.Kind=="encoder"||a.Kind=="vae")
                     .All(a=>a.Url.StartsWith(Catalog.ModelRepo+"/resolve/"+Catalog.Revision+"/")&&a.Sha256.Length==64&&a.Bytes>0),"single pinned model repository");
@@ -88,7 +89,7 @@ internal static partial class Smoke
                 Simulate(false); Simulate(true);
                 DiscoveryTests(); ImportSmoke();
                 DirectorTests.RunAll();
-            Desk.RegressionSuite();
+            Desk.RegressionSuite(); Desk.V4Suite();
                 return 0;
             }
             if(args[0]=="--discover" || args[0]=="--discover-modern"){

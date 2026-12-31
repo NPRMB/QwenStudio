@@ -150,7 +150,7 @@
       <Viewbox Width="22" Height="22"><Path Fill="#102820" Data="M12,0 Q13,11 24,12 Q13,13 12,24 Q11,13 0,12 Q11,11 12,0 M22,0 L23,4 27,5 23,6 22,10 21,6 17,5 21,4 Z"/></Viewbox>
      </Border>
      <TextBlock FontSize="19" FontWeight="Bold" Margin="10,0,6,0" VerticalAlignment="Center" Text="千问画室"/>
-     <TextBlock FontSize="12" Foreground="{StaticResource accent}" Text="V3.2.0 beta3" VerticalAlignment="Center" Margin="0,3,0,0"/>
+     <TextBlock FontSize="12" Foreground="{StaticResource accent}" Text="4.0 β2" VerticalAlignment="Center" Margin="0,3,0,0"/>
     </StackPanel>
     <TextBlock Text="Qwen-Image 2.1 Turbo" Margin="0,10,0,5" FontFamily="Segoe UI" Foreground="#BBCEDE" FontSize="14"/>
      <TextBlock Text="无审查版  ·  UNCENSORED" FontSize="11" Foreground="{StaticResource accent}" Margin="0,0,0,19" ToolTip="Qwen-Image 2.1 Turbo 原生支持无审查生图，画室不额外过滤。"/>
@@ -247,28 +247,8 @@
         <Button Name="license" Style="{StaticResource link}" Content="Hugging Face 模型页与 Qwen Research 许可  ↗" HorizontalAlignment="Left" Margin="-7,0,0,0"/>
        </StackPanel>
       </Border>
-      <Border Name="directorOptionalCard" Margin="0,10,0,0" Style="{StaticResource box}" Padding="14,11">
-       <StackPanel>
-        <DockPanel>
-         <TextBlock Name="directorQuickBadge" DockPanel.Dock="Right" FontSize="12" Foreground="{StaticResource quiet}" VerticalAlignment="Center" Text="可选 · 未配置不影响生图"/>
-         <CheckBox Name="enableDirectorSetup" Content="启用本地 AI 视觉导演（可选）" FontWeight="DemiBold"/>
-        </DockPanel>
-        <TextBlock Name="directorSubtitle" Style="{StaticResource caption}" Margin="20,4,0,0" Text="可选配置本地 Qwen4-35B-A3B 视觉导演（11 份预设 · 多轮润色）；跳过或文件未齐绝不阻断下一步，后续也可随时切换在线 API。"/>
-        <StackPanel Name="directorSetupPanel" Visibility="Collapsed" Margin="0,10,0,0">
-         <DockPanel Margin="0,0,0,7">
-          <Button Name="copyAllDirectorLinks" DockPanel.Dock="Right" Style="{StaticResource link}" Content="复制全部链接" Margin="4,0,0,0"/>
-          <Button Name="scanDirectorAssets" DockPanel.Dock="Right" Padding="11,5" Content="校验文件" Margin="6,0,0,0"/>
-          <Button Name="browseDirectorFolder" DockPanel.Dock="Right" Padding="11,5" Content="选择目录…" Margin="6,0,0,0"/>
-          <TextBox Name="directorFolder" Height="34" AutomationProperties.Name="本地 AI 视觉导演模型或运行包目录"/>
-         </DockPanel>
-         <TextBlock Name="directorEstimate" Style="{StaticResource caption}" Margin="0,0,0,5" Text="将优先原位复用已有 Qwen4 权重（绝不复制 24 GB 文件）。"/>
-         <TextBlock Name="directorWarning" Visibility="Collapsed" Style="{StaticResource caption}" Foreground="{StaticResource warn}" Margin="0,0,0,6"/>
-         <StackPanel Name="directorAssetList"/>
-        </StackPanel>
-       </StackPanel>
-      </Border>
-     </StackPanel>
-     <StackPanel Name="installing" Visibility="Collapsed">
+      </StackPanel>
+            <StackPanel Name="installing" Visibility="Collapsed">
       <Border Style="{StaticResource box}" Margin="0,5,0,0" Padding="22,24">
        <StackPanel>
         <TextBlock Name="phase" Style="{StaticResource section}" Foreground="{StaticResource accent}"/>
@@ -286,7 +266,15 @@
         <TextBlock Name="summary" Style="{StaticResource caption}" FontSize="14" LineHeight="24"/>
        </StackPanel>
       </Border>
-      <TextBlock Style="{StaticResource fieldLabel}" Text="画室位置"/>
+                <Border Style="{StaticResource box}" Padding="18,12" Margin="0,10,0,0">
+              <StackPanel>
+                <TextBlock Text="AI 视觉导演" FontWeight="DemiBold" Foreground="{StaticResource accent}"/>
+                <TextBlock Name="directorSummary" Style="{StaticResource caption}" Margin="0,6,0,0"/>
+                <Button Name="quickHelp" Content="查看功能指南" Style="{StaticResource link}" HorizontalAlignment="Left" Margin="-6,6,0,0"/>
+                <TextBlock Name="quickGuide" Visibility="Collapsed" Style="{StaticResource caption}" Text="写一句想法，点「AI 润色」生成候选稿。点「视觉导演」可以比较提案、继续精修。点击「应用」后仍可修改，选择「应用并生成」会立即出图。跳过的功能从同一入口开启。"/>
+              </StackPanel>
+            </Border>
+            <TextBlock Style="{StaticResource fieldLabel}" Text="画室位置"/>
       <DockPanel>
        <Button Name="openFolder" DockPanel.Dock="Right" Content="打开目录" Margin="9,0,0,0"/>
        <TextBlock Name="readyFolder" Style="{StaticResource caption}" TextWrapping="Wrap"/>
@@ -303,7 +291,79 @@
      </Border>
     </StackPanel>
    </ScrollViewer>
-   <StackPanel Grid.Row="2" Margin="0,10,0,0">
+   <Grid Name="directorPage" Grid.Row="1" Visibility="Collapsed">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <UniformGrid Columns="3" Margin="-4,0,-4,12">
+              <Button Name="chooseLocal" Margin="4,0" Padding="3,10" AutomationProperties.Name="本地 Qwen4">
+                <StackPanel><TextBlock Text="本地 Qwen4" FontSize="15" FontWeight="DemiBold" HorizontalAlignment="Center"/>
+                  <TextBlock Text="离线创作 · 约 24.23 GB" FontSize="12" Margin="0,4,0,0"/></StackPanel>
+              </Button>
+              <Button Name="chooseOnline" Margin="4,0" Padding="3,10" AutomationProperties.Name="在线 API">
+                <StackPanel><TextBlock Text="在线 API" FontSize="15" FontWeight="DemiBold" HorizontalAlignment="Center"/>
+                  <TextBlock Text="使用自己的服务 · 无需下载" FontSize="12" Margin="0,4,0,0"/></StackPanel>
+              </Button>
+              <Button Name="chooseLater" Margin="4,0" Padding="3,10" AutomationProperties.Name="暂不启用">
+                <StackPanel><TextBlock Text="暂不启用" FontSize="15" FontWeight="DemiBold" HorizontalAlignment="Center"/>
+                  <TextBlock Text="先体验生图 · 随时开启" FontSize="12" Margin="0,4,0,0"/></StackPanel>
+              </Button>
+            </UniformGrid>
+            <Grid Name="directorSetupPanel" Grid.Row="1">
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+              <StackPanel>
+                <DockPanel Margin="0,0,0,5">
+                  <TextBlock Text="模型目录" Width="68" VerticalAlignment="Center"/>
+                  <Button Name="browseDirectorFolder" DockPanel.Dock="Right" Margin="7,0,0,0" Padding="11,5" Content="选择目录"/>
+                  <TextBox Name="directorFolder" Height="33" AutomationProperties.Name="文字模型目录"/>
+                </DockPanel>
+                <DockPanel Margin="0,0,0,6">
+                  <TextBlock Text="运行环境" Width="68" VerticalAlignment="Center"/>
+                  <Button Name="browseRuntimeFolder" DockPanel.Dock="Right" Margin="7,0,0,0" Padding="11,5" Content="选择目录"/>
+                  <TextBox Name="runtimeFolder" Height="33" AutomationProperties.Name="文字运行环境目录"/>
+                </DockPanel>
+                <DockPanel>
+                  <Button Name="copyAllDirectorLinks" Style="{StaticResource link}" DockPanel.Dock="Right" Content="复制缺失链接"/>
+                  <Button Name="verifyDirector" Content="校验文件" DockPanel.Dock="Right" Margin="5,0" Padding="9,5"/>
+                  <Button Name="deepDirector" Content="全盘查找" DockPanel.Dock="Right" Padding="9,5"/>
+                  <Button Name="scanDirectorAssets" DockPanel.Dock="Right" Padding="9,5" Margin="0,0,5,0" Content="重新检测"/>
+                  <TextBlock Name="directorQuickBadge" FontSize="13" Foreground="{StaticResource accent}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+                <TextBlock Name="directorEstimate" Style="{StaticResource caption}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,6,0,5"/>
+              </StackPanel>
+              <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="0,0,5,0">
+                  <TextBlock Name="directorWarning" Visibility="Collapsed" Style="{StaticResource caption}" Foreground="{StaticResource warn}" Margin="0,0,0,5"/>
+                  <StackPanel Name="directorAssetList"/>
+                  <CheckBox Name="otherBackends" Content="查看其他运行环境（CPU / Vulkan / CUDA）" Margin="2,6"/>
+                  <TextBlock Style="{StaticResource caption}" Text="11 份内置预设 · 中英文输出。两份模型分片请放在同一目录。权重原位复用，下载包只解压到画室自管目录。"/>
+                </StackPanel>
+              </ScrollViewer>
+            </Grid>
+            <ScrollViewer Name="onlineSetup" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel Margin="0,0,6,0">
+                <TextBlock Style="{StaticResource section}" Text="连接兼容 OpenAI 的文字服务"/>
+                <TextBlock Style="{StaticResource caption}" Margin="0,5,0,12" Text="可以留空，进入画室后再配置。服务可能收费，测试连接可能发送一条最小请求。"/>
+                <TextBlock Text="服务地址" Margin="0,0,0,4"/><TextBox Name="wizardUrl" AutomationProperties.Name="服务地址"/>
+                <TextBlock Text="模型名称" Margin="0,9,0,4"/><TextBox Name="wizardModel" AutomationProperties.Name="模型名称"/>
+                <CheckBox Name="wizardConsent" Margin="0,12,0,5"><TextBlock TextWrapping="Wrap" Text="同意向此服务发送对话、文字输入和所选预设规则。不会上传参考图。"/></CheckBox>
+                <TextBlock Text="API Key" Margin="0,6,0,4"/>
+                <PasswordBox Name="wizardKey" Background="{StaticResource surface}" Foreground="White" BorderBrush="{StaticResource line}" Padding="9,7" AutomationProperties.Name="API Key"/>
+                <DockPanel Margin="0,10,0,6">
+                  <Button Name="wizardTest" DockPanel.Dock="Right" Content="测试连接"/>
+                  <CheckBox Name="wizardRemember" VerticalAlignment="Center" Content="在此电脑记住密钥（Windows 当前用户加密）"/>
+                </DockPanel>
+                <TextBlock Name="wizardTestResult" Style="{StaticResource caption}" Foreground="{StaticResource accent}"/>
+              </StackPanel>
+            </ScrollViewer>
+            <Border Name="laterSetup" Grid.Row="1" Style="{StaticResource box}" Padding="22" Visibility="Collapsed" VerticalAlignment="Center">
+              <StackPanel>
+                <TextBlock Text="先体验生图，稍后再开启" FontSize="18" FontWeight="DemiBold"/>
+                <TextBlock Style="{StaticResource caption}" FontSize="14" Margin="0,10,0,0" Text="文生图、图生图和其他生图功能照常使用。无需下载文字模型，也无需填写 API 密钥。"/>
+                <TextBlock Style="{StaticResource caption}" FontSize="14" Margin="0,10,0,0" Text="想让 AI 润色想法或给出几套方案时，点击画室提示词框下方的「AI 润色」或「视觉导演」即可。"/>
+              </StackPanel>
+            </Border>
+            <TextBlock Grid.Row="2" Margin="0,10,0,0" Style="{StaticResource caption}" Text="跳过不影响生图。以后点击画室里的「视觉导演」即可开启或更改，无需重装。"/>
+          </Grid>
+          <StackPanel Grid.Row="2" Margin="0,10,0,0">
     <Border Name="track" CornerRadius="2" Background="#304147" Height="4" Margin="0,0,0,12">
      <Border Name="progress" HorizontalAlignment="Left" CornerRadius="2" Background="{StaticResource accent}" Width="0"/>
     </Border>

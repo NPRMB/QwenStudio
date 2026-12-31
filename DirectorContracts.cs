@@ -199,14 +199,47 @@ internal sealed class HistoryTurn
         return !WasProposalTurn && mode != DirectorMode.FreeChat
             && (mode != DirectorMode.Studio || OriginAction == DirectorActionKind.FinalDraft)
             && !String.IsNullOrWhiteSpace(AssistantText)
-            && !String.Equals(FinishReason, "length", StringComparison.OrdinalIgnoreCase)
+            && !FinishBlocked(FinishReason)
             && !PromptComposer.ParseProposals(AssistantText).Success;
     }
 
+    public const string Interrupted = "interrupted";
+    public long Seed = -1;                  // sampling seed used for this draft, -1 = unknown
+
+    static bool Same(string a, string b) { return String.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
+
+    internal static bool FinishCut(string reason)
+    {
+        return Same(reason, "length") || Same(reason, "max_tokens");
+    }
+
+    internal static bool FinishFiltered(string reason)
+    {
+        return Same(reason, "content_filter") || Same(reason, "sensitive") || Same(reason, "safety");
+    }
+
+    // Anything that did not end as a finished draft stays readable and copyable, never applicable.
+    internal static bool FinishBlocked(string reason)
+    {
+        return FinishCut(reason) || FinishFiltered(reason) || Same(reason, Interrupted)
+            || Same(reason, "error") || Same(reason, "network_error") || Same(reason, "insufficient_system_resource");
+    }
+
+    // Alternatives belong to the UI only. Never add them as conversation messages.
+    public List<HistoryTurn> Alternatives = new List<HistoryTurn>();
+    public int Version = 1;
     public HistoryTurn Clone()
+    {
+        var copy = SingleVersion();
+        foreach (var v in Alternatives) copy.Alternatives.Add(v.SingleVersion());
+        return copy;
+    }
+
+    public HistoryTurn SingleVersion()
     {
         return new HistoryTurn
         {
+            Version = Version,
             DraftId = DraftId ?? "",
             UserText = UserText ?? "",
             AssistantText = AssistantText ?? "",
@@ -214,7 +247,8 @@ internal sealed class HistoryTurn
             FinishReason = FinishReason ?? "",
             OriginAction = OriginAction,
             PromptVersion = PromptVersion, ReferenceVersion = ReferenceVersion, SourceEdit = SourceEdit,
-            WasProposalTurn = WasProposalTurn
+            WasProposalTurn = WasProposalTurn,
+            Seed = Seed
         };
     }
 }
@@ -338,6 +372,23 @@ internal sealed class RequestPlan
     public bool IsContinuation;
     public string SourceDescription = "";   // e.g. "正常发送" / "对比(英)" / "自动续写 #1"
 
+    // Remote compatibility only: set after a service explicitly rejects a parameter. Messages never change.
+    public bool UseMaxCompletionTokens, OmitTemperature, OmitTopP;
+
+    internal bool AdaptToRejection(int statusCode, string errorBody)
+    {
+        if (Provider == DirectorProviderKind.Local || (statusCode != 400 && statusCode != 422)) return false;
+        string low = (errorBody ?? "").ToLowerInvariant();
+        bool unsupported = low.Contains("unsupported") || low.Contains("not supported") || low.Contains("not_supported")
+            || low.Contains("does not support") || low.Contains("unrecognized") || low.Contains("unknown parameter");
+        bool changed = false;
+        if (!UseMaxCompletionTokens && low.Contains("max_tokens") && (unsupported || low.Contains("max_completion_tokens")))
+            changed = UseMaxCompletionTokens = true;
+        if (!OmitTemperature && unsupported && low.Contains("temperature")) changed = OmitTemperature = true;
+        if (!OmitTopP && unsupported && low.Contains("top_p")) changed = OmitTopP = true;
+        return changed;
+    }
+
     // Exact wire JSON body (Provider-filtered!):
     // - Local:  messages, stream=true, stream_options={include_usage:true}, max_tokens,
     //           temperature, top_p, top_k, min_p, repeat_penalty, seed,
@@ -389,9 +440,9 @@ internal sealed class RequestPlan
             body["model"] = ProviderModelName ?? "";
             body["messages"] = wireMessages;
             body["stream"] = true;
-            body["max_tokens"] = MaxTokens;
-            body["temperature"] = p.Temperature;
-            body["top_p"] = p.TopP;
+            body[UseMaxCompletionTokens ? "max_completion_tokens" : "max_tokens"] = MaxTokens;
+            if (!OmitTemperature) body["temperature"] = p.Temperature;
+            if (!OmitTopP) body["top_p"] = p.TopP;
             if (IncludeSeedOnRemote)
             {
                 body["seed"] = p.Seed;
@@ -448,7 +499,7 @@ internal sealed class CompletionResult
     public string FinishReason = "";        // "stop", "length", etc.
     public bool IsCut
     {
-        get { return string.Equals(FinishReason, "length", StringComparison.OrdinalIgnoreCase); }
+        get { return HistoryTurn.FinishCut(FinishReason); }
     }
     public bool IsIncomplete;               // true if EOF without [DONE] and without terminal finish_reason
     public int PromptTokens;

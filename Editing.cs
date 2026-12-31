@@ -77,19 +77,19 @@ internal sealed partial class Desk
         At<CheckBox>("follow").Click += delegate { UpdateDimensions(); };
         win.PreviewDragOver += (s,e) => {
             if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
-            e.Effects = Busy || ProOpen || DirectorOpen || OnboardingOpen || FeatureGuideOpen ? DragDropEffects.None : DragDropEffects.Copy;
+            e.Effects = Busy || DiffOpen || ProOpen || DirectorOpen || OnboardingOpen || FeatureGuideOpen ? DragDropEffects.None : DragDropEffects.Copy;
             e.Handled = true;
         };
         win.PreviewDrop += (s,e) => {
             if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
             e.Handled = true;
-            if (Busy || ProOpen || DirectorOpen || OnboardingOpen || FeatureGuideOpen) return;
+            if (Busy || DiffOpen || ProOpen || DirectorOpen || OnboardingOpen || FeatureGuideOpen) return;
             int index = -1;
             for (int i=0;i<2;i++) if (editing && At<Panel>("slots").Children[i].IsMouseOver) index=i;
             ImportFiles((string[])e.Data.GetData(DataFormats.FileDrop),index);
         };
         win.PreviewKeyDown += (s,e) => {
-            if (!DirectorOpen && !OnboardingOpen && !FeatureGuideOpen && !ProOpen && !Busy && e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && !KeepTextPaste() && PasteReference())
+            if (!DiffOpen && !DirectorOpen && !OnboardingOpen && !FeatureGuideOpen && !ProOpen && !Busy && e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && !KeepTextPaste() && PasteReference())
                 e.Handled = true;
         };
         SwitchMode(false);
@@ -126,7 +126,7 @@ internal sealed partial class Desk
 
     void SwitchMode(bool edit)
     {
-        if (Busy) return;
+        if (Busy || DiffOpen) return;
         prompts[Mode] = Box("prompt").Text;
         editing = edit;
         Reveal(At<StackPanel>("refs"));

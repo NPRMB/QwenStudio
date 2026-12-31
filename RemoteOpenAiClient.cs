@@ -13,6 +13,47 @@ using System.Web.Script.Serialization;
 
 internal sealed class RemoteOpenAiClient : ITextInferenceClient
 {
+    // Process-local, endpoint + model scoped. No keys, prompts or output are cached.
+    static readonly Dictionary<string,int> compatibility=new Dictionary<string,int>(StringComparer.Ordinal);
+    static void Recall(string key,RequestPlan plan)
+    {
+        int flags;
+        lock(compatibility)if(!compatibility.TryGetValue(key,out flags))return;
+        plan.UseMaxCompletionTokens |= (flags&1)!=0;
+        plan.OmitTemperature |= (flags&2)!=0;
+        plan.OmitTopP |= (flags&4)!=0;
+    }
+
+    static void Remember(string key,RequestPlan plan)
+    {
+        int flags=(plan.UseMaxCompletionTokens?1:0)|(plan.OmitTemperature?2:0)|(plan.OmitTopP?4:0);
+        if(flags==0)return;
+        lock(compatibility){
+            int previous;
+            if(compatibility.Count>=128)compatibility.Clear();
+            compatibility.TryGetValue(key,out previous);
+            compatibility[key]=previous|flags;
+        }
+    }
+
+    static async Task<string> ReadRejection(HttpResponseMessage response,CancellationToken token)
+    {
+        using(token.Register(()=>DisposeQuietly(response)))
+        try {
+            using(var stream=await response.Content.ReadAsStreamAsync().ConfigureAwait(false)){
+                byte[] buf=new byte[16384];
+                int n=0;
+                while(n<buf.Length){
+                    int count=await stream.ReadAsync(buf,n,buf.Length-n,token).ConfigureAwait(false);
+                    if(count==0)break;
+                    n+=count;
+                }
+                token.ThrowIfCancellationRequested();
+                return Encoding.UTF8.GetString(buf,0,n);
+            }
+        } catch(Exception){token.ThrowIfCancellationRequested();return "";}
+    }
+
     static readonly string[] ForbiddenLlamaFields =
     {
         "top_k",
@@ -221,15 +262,10 @@ internal sealed class RemoteOpenAiClient : ITextInferenceClient
         DirectorSettings settings = GetSettingsSafe();
         int timeoutSec = ClampTimeout(settings.OnlineTimeoutSeconds);
 
-        Dictionary<string, object> rawBody = plan.BuildRequestBody();
-        var body = new Dictionary<string, object>(rawBody, StringComparer.Ordinal);
-        for (int i = 0; i < ForbiddenLlamaFields.Length; i++)
-            body.Remove(ForbiddenLlamaFields[i]);
-        body["model"] = model;
-        body["stream"] = true;
-
-        var serializer = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
-        string jsonBody = serializer.Serialize(body);
+        string cacheKey=chatUrl+"\n"+model;
+        Recall(cacheKey,plan);
+        string jsonBody = WireJson(plan, model);
+        TimeSpan silence = TimeSpan.FromSeconds(timeoutSec);
 
         SafeInvoke(onStage, "正在连接在线 API…");
         Stopwatch sw = Stopwatch.StartNew();
@@ -238,7 +274,7 @@ internal sealed class RemoteOpenAiClient : ITextInferenceClient
         HttpResponseMessage response = null;
         Stream responseStream = null;
 
-        using (var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSec)))
+        using (var timeoutCts = new CancellationTokenSource(silence)) // silence limit, only model progress can extend the wait
         using (var linked = CancellationTokenSource.CreateLinkedTokenSource(token, timeoutCts.Token))
         {
             try
@@ -251,14 +287,28 @@ internal sealed class RemoteOpenAiClient : ITextInferenceClient
                     request.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
 
                     response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, linked.Token).ConfigureAwait(false);
-                    if (!response.IsSuccessStatusCode)
+                    while (!response.IsSuccessStatusCode)
                     {
-                        string errBody = "";
-                        try { errBody = await response.Content.ReadAsStringAsync().ConfigureAwait(false); }
-                        catch (Exception) { }
-                        ThrowClassifiedHttpError((int)response.StatusCode, errBody, apiKey);
+                        string errBody = await ReadRejection(response,linked.Token).ConfigureAwait(false);
+                        // Each pass must newly disable a rejected parameter, so this ends after at most three retries.
+                        if (!plan.AdaptToRejection((int)response.StatusCode, errBody))
+                            ThrowClassifiedHttpError((int)response.StatusCode, errBody, apiKey);
+                        DisposeQuietly(response);
+                        response = null;
+                        SafeInvoke(onStage, "服务不支持部分参数，正在按兼容方式重试…");
+                        timeoutCts.CancelAfter(silence);
+                        using (var again = new HttpRequestMessage(HttpMethod.Post, chatUrl))
+                        {
+                            if (!string.IsNullOrEmpty(apiKey))
+                                again.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+                            again.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
+                            again.Content = new StringContent(WireJson(plan, model), Encoding.UTF8, "application/json");
+                            response = await client.SendAsync(again, HttpCompletionOption.ResponseHeadersRead, linked.Token).ConfigureAwait(false);
+                        }
                     }
+                    timeoutCts.CancelAfter(silence);
 
+                    Remember(cacheKey,plan);
                     SafeInvoke(onStage, "等待首字…");
                     responseStream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
 
@@ -291,8 +341,10 @@ internal sealed class RemoteOpenAiClient : ITextInferenceClient
                                 throw;
                             }
                             if (read <= 0) break;
-
+                            long progress=parser.ProgressFrames;
                             List<TextStreamChunk> chunks = parser.Feed(buffer, 0, read);
+                            if(parser.ProgressFrames!=progress || chunks.Exists(c=>!String.IsNullOrEmpty(c.FinishReason) || c.IsDone))
+                                timeoutCts.CancelAfter(silence);
                             ProcessChunks(chunks, textBuilder, sw, apiKey, ref gotFirst, ref firstTokenSec, ref sawDone, onDelta, onStage);
                         }
 
@@ -313,7 +365,7 @@ internal sealed class RemoteOpenAiClient : ITextInferenceClient
                     double tps = parser.PredictedPerSecond > 0
                         ? parser.PredictedPerSecond
                         : (compTokens > 0 ? compTokens / Math.Max(0.001, totalSec) : 0.0);
-                    string finalText = textBuilder.ToString();
+                    string finalText = SseParser.CleanReply(textBuilder.ToString());
 
                     var result = new CompletionResult
                     {
@@ -346,7 +398,7 @@ internal sealed class RemoteOpenAiClient : ITextInferenceClient
             {
                 if (token.IsCancellationRequested) throw;
                 throw new DirectorTextException(TextBackendErrorKind.Timeout,
-                    "在线 API 请求超过 " + timeoutSec.ToString(CultureInfo.InvariantCulture) + " 秒超时，请检查网络或调整超时设置。");
+                    "在线 API 连续 " + timeoutSec.ToString(CultureInfo.InvariantCulture) + " 秒没有返回新内容，已超时。请检查网络或调整超时设置。");
             }
             catch (DirectorTextException)
             {
@@ -376,6 +428,16 @@ internal sealed class RemoteOpenAiClient : ITextInferenceClient
         }
     }
 
+    static string WireJson(RequestPlan plan, string model)
+    {
+        var body = new Dictionary<string, object>(plan.BuildRequestBody(), StringComparer.Ordinal);
+        for (int i = 0; i < ForbiddenLlamaFields.Length; i++)
+            body.Remove(ForbiddenLlamaFields[i]);
+        body["model"] = model;
+        body["stream"] = true;
+        return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(body);
+    }
+
     public async Task<ProviderTestResult> TestConnectionAsync(CancellationToken token)
     {
         ThrowIfDisposed();
@@ -399,7 +461,7 @@ internal sealed class RemoteOpenAiClient : ITextInferenceClient
         }
 
         HttpClient client = isLoopback ? httpLoopback : httpRemote;
-        using (var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+        using (var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Min(60,ClampTimeout(GetSettingsSafe().OnlineTimeoutSeconds)))))
         using (var linked = CancellationTokenSource.CreateLinkedTokenSource(token, timeoutCts.Token))
         {
             try
@@ -409,7 +471,7 @@ internal sealed class RemoteOpenAiClient : ITextInferenceClient
                     if (!string.IsNullOrEmpty(apiKey))
                         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
 
-                    using (var resp = await client.SendAsync(req, linked.Token).ConfigureAwait(false))
+                    using (var resp = await client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, linked.Token).ConfigureAwait(false))
                     {
                         int code = (int)resp.StatusCode;
                         if (resp.IsSuccessStatusCode)
@@ -427,9 +489,7 @@ internal sealed class RemoteOpenAiClient : ITextInferenceClient
 
                         if (code != 404 && code != 405)
                         {
-                            string errBody = "";
-                            try { errBody = await resp.Content.ReadAsStringAsync().ConfigureAwait(false); }
-                            catch (Exception) { }
+                            string errBody = await ReadRejection(resp,linked.Token).ConfigureAwait(false);
                             sw.Stop();
                             return BuildFailedTestResult(code, errBody, apiKey, (int)sw.ElapsedMilliseconds);
                         }
@@ -446,18 +506,27 @@ internal sealed class RemoteOpenAiClient : ITextInferenceClient
                     { "stream", false }
                 };
 
+                string cacheKey=chatUrl+"\n"+model;
+                var probe=new RequestPlan{ Provider=DirectorProviderKind.RemoteOpenAi };
+                Recall(cacheKey,probe);
+                while(true)
                 using (var probeReq = new HttpRequestMessage(HttpMethod.Post, chatUrl))
                 {
                     if (!string.IsNullOrEmpty(apiKey))
                         probeReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+                    if(probe.UseMaxCompletionTokens){
+                        probeBody.Remove("max_tokens");
+                        probeBody["max_completion_tokens"]=1;
+                    }
                     probeReq.Content = new StringContent(serializer.Serialize(probeBody), Encoding.UTF8, "application/json");
 
-                    using (var probeResp = await client.SendAsync(probeReq, linked.Token).ConfigureAwait(false))
+                    using (var probeResp = await client.SendAsync(probeReq,HttpCompletionOption.ResponseHeadersRead, linked.Token).ConfigureAwait(false))
                     {
                         int code = (int)probeResp.StatusCode;
                         if (probeResp.IsSuccessStatusCode)
                         {
-                            sw.Stop();
+                            Remember(cacheKey,probe);
+                        sw.Stop();
                             return new ProviderTestResult
                             {
                                 Success = true,
@@ -468,9 +537,8 @@ internal sealed class RemoteOpenAiClient : ITextInferenceClient
                             };
                         }
 
-                        string errBody = "";
-                        try { errBody = await probeResp.Content.ReadAsStringAsync().ConfigureAwait(false); }
-                        catch (Exception) { }
+                        string errBody=await ReadRejection(probeResp,linked.Token).ConfigureAwait(false);
+                        if(!probe.UseMaxCompletionTokens && probe.AdaptToRejection(code,errBody) && probe.UseMaxCompletionTokens)continue;
                         sw.Stop();
                         return BuildFailedTestResult(code, errBody, apiKey, (int)sw.ElapsedMilliseconds);
                     }
@@ -575,7 +643,7 @@ internal sealed class RemoteOpenAiClient : ITextInferenceClient
     static int ClampTimeout(int seconds)
     {
         if (seconds <= 0) return 120;
-        if (seconds < 10) return 10;
+        if (seconds < 5) return 5;
         if (seconds > 600) return 600;
         return seconds;
     }

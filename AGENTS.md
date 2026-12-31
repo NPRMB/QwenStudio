@@ -9,3 +9,4 @@
 - 正式发布使用 release.ps1。安装器入口 installer/QwenStudio.iss 和 installer/SetupSupport.cs。GitHub CI 位于 .github/workflows/build-test.yml。维护前阅读 HANDOFF.md 第 12、16 节，保留 AppId、目录归属检查和外部环境隔离。
 
 - 支持开发者有顶部爱心和主题菜单两个入口，统一调用 ShowSupport。请勿添加自动弹出或通知。维护 Support/ 下的收款码和链接时先取得发布者明确授权，避免原始收款海报、付款链接明文或测试账号出现在仓库。
+- **红线**：DirectorPresets 下 11 份定稿 TXT 及其清单不得改动任何字符，也不要改变 PromptCatalog.cs、PromptComposer.cs 的读取与拼接结果。改动前后核对 SHA-256 和完整请求，详见 HANDOFF.md 第 18 节。

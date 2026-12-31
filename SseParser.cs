@@ -15,6 +15,8 @@ internal sealed class SseParser
     char[] charScratch = new char[4096];
     bool frameOverflowed;
 
+    // Count progress without retaining or emitting hidden model tokens.
+    public long ProgressFrames { get; private set; }
     public bool SawDone { get; private set; }
     public string LastFinishReason { get; private set; }
     public int PromptTokens { get; private set; }
@@ -53,6 +55,33 @@ internal sealed class SseParser
         pending = pending.Substring(offset);
         if (finish && !reasoning) { visible.Append(pending); pending = ""; }
         return visible.ToString();
+    }
+
+    // Some services drop the opening tag and stream only "</think>". Everything before it is reasoning.
+    // A tag that is quoted or spaced out inside a sentence is ordinary text and stays untouched.
+    internal static string CleanReply(string text)
+    {
+        const string tag = "</think>";
+        if (string.IsNullOrEmpty(text)) return text ?? "";
+        int at = text.LastIndexOf(tag, StringComparison.OrdinalIgnoreCase);
+        while (at >= 0)
+        {
+            int end = at + tag.Length;
+            int left=at-1, right=end;
+            while(left>=0 && (text[left]==' ' || text[left]=='\t'))left--;
+            while(right<text.Length && (text[right]==' ' || text[right]=='\t'))right++;
+            bool mentioned=(left>=0 && IsMention(text[left])) || (right<text.Length && IsMention(text[right]));
+            // Keep literal tag descriptions and quoted examples.
+            if(left>=1 && (text.Substring(left-1,2)=="标签" || text.Substring(left-1,2)=="字符"))mentioned=true;
+            if (!mentioned) return text.Substring(end).TrimStart();
+            at = at == 0 ? -1 : text.LastIndexOf(tag, at - 1, StringComparison.OrdinalIgnoreCase);
+        }
+        return text;
+    }
+
+    static bool IsMention(char c)
+    {
+        return "`\"'“”‘’「」『』《》（）()".IndexOf(c) >= 0;
     }
 
     public SseParser()
@@ -290,13 +319,17 @@ internal sealed class SseParser
                         var delta = deltaObj as IDictionary<string, object>;
                         if (delta != null)
                         {
-                            // Strictly read ONLY delta.content; never mix reasoning_content or thinking.
+                            object hidden;
+                            if((delta.TryGetValue("reasoning_content",out hidden) || delta.TryGetValue("thinking",out hidden) ||
+                                delta.TryGetValue("reasoning",out hidden)) && !String.IsNullOrEmpty(hidden as string))ProgressFrames++;
+                            // Only delta.content contributes to the visible draft.
                             object contentObj;
                             if (delta.TryGetValue("content", out contentObj))
                             {
                                 string content = contentObj as string;
                                 if (!string.IsNullOrEmpty(content))
                                 {
+                                    ProgressFrames++;
                                     chunk.Delta = VisibleText(content,false);
                                     hasData |= chunk.Delta.Length > 0;
                                 }

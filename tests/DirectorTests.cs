@@ -968,7 +968,7 @@ internal static class DirectorTests
                 string outFile = Path.Combine(dir, "export.json");
                 DirectorSnapshot.WriteExportJson(outFile, session.LastRequests);
                 string exported = File.ReadAllText(outFile, Encoding.UTF8);
-                Assert(exported.Contains("\"version\":\"3.2.0\"") || exported.Contains("3.2.0"), "T27 export includes version 3.2.0");
+                Assert(exported.Contains("4.0.0"), "T27 export includes version 4.0.0");
                 Assert(!exported.Contains("secret-gateway.example.com"), "T27 export strips OnlineBaseUrl");
                 Assert(!exported.Contains("sk-secret-99999") && !exported.Contains("Authorization") && !exported.Contains("Bearer"),
                     "T27 export strips tokens and auth headers");

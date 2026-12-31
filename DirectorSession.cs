@@ -51,7 +51,7 @@ internal sealed class CompareExecutionResult
     public List<RequestRecord> AllRecords = new List<RequestRecord>();
 }
 
-internal sealed class DirectorSession
+internal sealed partial class DirectorSession
 {
     static readonly int[] ValidContexts = { 4096, 8192, 16384, 32768, 65536 };
 
@@ -138,6 +138,7 @@ internal sealed class DirectorSession
     void ClearActiveConversation()
     {
         State.History.Clear();
+        DropFragment();
         State.LockedText = "";
         State.ConfirmedDraft = null;
         State.ConfirmedDraftId = "";
@@ -313,9 +314,11 @@ internal sealed class DirectorSession
         bool wasProposalTurn,
         bool isRetry)
     {
+        HistoryTurn previous = null;
         if (isRetry && State.History.Count > 0)
         {
             HistoryTurn popped = State.History[State.History.Count - 1];
+            previous = popped;
             State.History.RemoveAt(State.History.Count - 1);
             InvalidateTurnBindings(popped);
         }
@@ -330,6 +333,7 @@ internal sealed class DirectorSession
             OriginAction = originAction,
             WasProposalTurn = wasProposalTurn
         };
+        if(previous!=null) KeepVersions(turn,previous,null);
         State.History.Add(turn);
         Revision++;
     }
@@ -340,12 +344,33 @@ internal sealed class DirectorSession
             throw new InvalidOperationException("当前没有可续写的上一条稿件。");
 
         HistoryTurn last = State.History[State.History.Count - 1];
+        string fresh = PolishText.FreshPart(last.AssistantText, appendedText);
+        if(!String.IsNullOrEmpty(appendedText) && String.IsNullOrWhiteSpace(fresh))return;
+        var prior=last.Clone();
         if (State.SelectedProposalTurnId == last.DraftId) ClearSelectedProposal();
         last.DraftId = Guid.NewGuid().ToString("N");
-        last.AssistantText = PromptComposer.JoinContinuation(last.AssistantText, appendedText);
+        KeepVersions(last,prior,State.ConfirmedDraftId);
+        last.AssistantText = PromptComposer.JoinContinuation(last.AssistantText, fresh);
         if (!string.IsNullOrEmpty(requestId)) last.SourceRequestId = requestId;
-        if (finishReason != null) last.FinishReason = finishReason;
+        // A reply that only repeats earlier text does not finish an unfinished draft.
+        if (finishReason != null && (fresh.Length > 0 || string.IsNullOrEmpty(appendedText))) last.FinishReason = finishReason;
         Revision++;
+    }
+
+    // Keeps text that already reached the screen so an interrupted draft can be copied and continued.
+    public void CommitPartial(string userText, string received, bool continuing, int promptRev, int refRev, long seed)
+    {
+        if (string.IsNullOrWhiteSpace(received)) return;
+        if (continuing && State.History.Count > 0)
+        {
+            CommitManualContinue(received, null, HistoryTurn.Interrupted);
+            return;
+        }
+        CommitNormalTurn(userText, received.TrimStart(), "", HistoryTurn.Interrupted, DirectorActionKind.Normal, false, false);
+        HistoryTurn turn = State.History[State.History.Count - 1];
+        turn.PromptVersion = promptRev;
+        turn.ReferenceVersion = refRev;
+        turn.Seed = seed;
     }
 
     void ResetInherited()
@@ -542,6 +567,7 @@ internal sealed class DirectorSession
         }
 
         bool runtimeChanged;
+        DropFragment();
         DirectorSnapshot.Restore(State, snap, out runtimeChanged);
         State.BranchName = snap.Name;
         LastRequests.Clear();
@@ -602,6 +628,7 @@ internal sealed class DirectorSession
             turn.PromptVersion = cand.Record.Plan.PromptRevision;
             turn.ReferenceVersion = cand.Record.Plan.ReferenceRevision;
             turn.SourceEdit = result.SourceEdit;
+            if (cand.Record.Plan.Sampling != null && (cand.Record.Plan.Provider == DirectorProviderKind.Local || cand.Record.Plan.IncludeSeedOnRemote)) turn.Seed = cand.Record.Plan.Sampling.Seed;
         }
         if (result.Dimension == "输出")
         {
@@ -658,7 +685,19 @@ internal sealed class DirectorSession
             token).ConfigureAwait(false);
     }
 
-    public async Task<TurnExecutionResult> ExecuteTurnAsync(
+    public Task<TurnExecutionResult> ExecuteTurnAsync(
+        PresetSnapshot snap, DirectorActionKind action, string rawInput, bool isRetry, ITextInferenceClient client,
+        bool includeSeedOnRemote, int promptRev, int refRev, Action<string> onDelta, Action<string> onStage,
+        CancellationToken token, long? seedOverride=null)
+    {
+        if(isRetry || Fragment!=null)
+            return ExecuteStudioAsync(snap,action,rawInput,isRetry,client,includeSeedOnRemote,promptRev,refRev,
+                Displayed!=null && Displayed.SourceEdit==true,onDelta,onStage,token,seedOverride);
+        return ExecuteCoreAsync(snap,action,rawInput,false,client,includeSeedOnRemote,promptRev,refRev,onDelta,onStage,token,seedOverride);
+    }
+
+    // Worker session only. The director publishes a result after checking its finish reason.
+    async Task<TurnExecutionResult> ExecuteCoreAsync(
         PresetSnapshot snap,
         DirectorActionKind action,
         string rawInput,
@@ -669,7 +708,8 @@ internal sealed class DirectorSession
         int refRev,
         Action<string> onDelta,
         Action<string> onStage,
-        CancellationToken token)
+        CancellationToken token,
+        long? seedOverride = null)
     {
         if (snap == null) throw new ArgumentNullException("snap");
         if (client == null) throw new ArgumentNullException("client");
@@ -677,10 +717,12 @@ internal sealed class DirectorSession
             throw new DirectorTextException(TextBackendErrorKind.ProtocolError, "预设文件存在结构错误：" + string.Join("；", snap.Errors));
 
         DirectorState frozen = State.DeepClone();
+        if (seedOverride.HasValue) frozen.Params.Seed = seedOverride.Value; // sampling only, messages stay identical
         List<HistoryTurn> past;
         DirectorActionKind resolvedAction;
         string expandedUserText;
         ResolveTurnInputs(snap, frozen, action, rawInput, isRetry, out past, out resolvedAction, out expandedUserText);
+        string continuedFrom = resolvedAction == DirectorActionKind.ManualContinue ? (past[past.Count - 1].AssistantText ?? "") : "";
 
         var result = new TurnExecutionResult();
         LastRequests.Clear();
@@ -724,7 +766,7 @@ internal sealed class DirectorSession
             {
                 result.Committed = false;
                 result.Incomplete = primaryComp.IsIncomplete;
-                result.AssistantText = primaryComp.Text ?? "";
+                result.AssistantText = PromptComposer.JoinContinuation(continuedFrom, PolishText.FreshPart(continuedFrom, primaryComp.Text));
                 result.ErrorMessage = string.IsNullOrEmpty(primaryComp.ErrorMessage) ? "文本推理失败。" : primaryComp.ErrorMessage;
                 return result;
             }
@@ -733,7 +775,7 @@ internal sealed class DirectorSession
             {
                 result.Committed = false;
                 result.Incomplete = true;
-                result.AssistantText = primaryComp.Text ?? "";
+                result.AssistantText = PromptComposer.JoinContinuation(continuedFrom, PolishText.FreshPart(continuedFrom, primaryComp.Text));
                 result.ErrorMessage = string.IsNullOrEmpty(primaryComp.ErrorMessage)
                     ? "流式输出未正常结束（连接中断），结果未写入历史。"
                     : primaryComp.ErrorMessage;
@@ -821,7 +863,7 @@ internal sealed class DirectorSession
                 {
                     result.Committed = false;
                     result.Incomplete = true;
-                    result.AssistantText = PromptComposer.JoinContinuation(accumulated, contComp.Text ?? "");
+                    result.AssistantText = PromptComposer.JoinContinuation(accumulated, PolishText.FreshPart(accumulated, contComp.Text));
                     result.ErrorMessage = string.IsNullOrEmpty(contComp.ErrorMessage)
                         ? "自动续写中途中断，结果未写入历史。"
                         : contComp.ErrorMessage;
@@ -835,7 +877,7 @@ internal sealed class DirectorSession
                     break;
                 }
 
-                accumulated = PromptComposer.JoinContinuation(accumulated, chunk);
+                accumulated = PromptComposer.JoinContinuation(accumulated, PolishText.FreshPart(accumulated, chunk));
                 lastFinish = contComp.FinishReason ?? "";
                 lastReqId = followPlan.RequestId;
                 isCut = contComp.IsCut;
@@ -868,6 +910,7 @@ internal sealed class DirectorSession
                 HistoryTurn added = State.History[State.History.Count - 1];
                 added.PromptVersion = promptRev;
                 added.ReferenceVersion = refRev;
+                added.Seed = client.IsLocal || includeSeedOnRemote ? frozen.Params.Seed : -1;
                 result.AssistantText = added.AssistantText;
                 result.DraftId = added.DraftId;
                 result.Committed = true;
@@ -887,6 +930,15 @@ internal sealed class DirectorSession
             result.ErrorMessage = ex.Message;
             return result;
         }
+    }
+
+    static void KeepInterruptedComparison(CompareExecutionResult result,CompareCandidate candidate,DraftStream received)
+    {
+        candidate.Text=received.CleanText();
+        if(String.IsNullOrWhiteSpace(candidate.Text))return;
+        candidate.Incomplete=true;
+        candidate.ErrorMessage="已停止";
+        result.Candidates.Add(candidate);
     }
 
     public async Task<CompareExecutionResult> ExecuteCompareAsync(
@@ -972,6 +1024,7 @@ internal sealed class DirectorSession
             string label = (dimension == "输出" ? "输出 " : "系统 ") + key;
             string sourceDesc = "对比(" + dimension + ":" + key + ")";
 
+            var streamed=new DraftStream();
             var cand = new CompareCandidate
             {
                 Key = key,
@@ -1001,6 +1054,7 @@ internal sealed class DirectorSession
 
                 Action<string> forwardDelta = delegate(string delta)
                 {
+                    streamed.Append(delta);
                     if (onCandidateDelta != null) onCandidateDelta(candIndex, key, delta);
                 };
 
@@ -1014,6 +1068,7 @@ internal sealed class DirectorSession
 
                 if (token.IsCancellationRequested || comp.ErrorKind == TextBackendErrorKind.Cancelled)
                 {
+                    KeepInterruptedComparison(result,cand,streamed);
                     result.Cancelled = true;
                     break;
                 }
@@ -1073,6 +1128,7 @@ internal sealed class DirectorSession
                         SourceDescription = sourceDesc + " 自动续写 #" + round.ToString(CultureInfo.InvariantCulture)
                     };
 
+                    streamed.Next();
                     CompletionResult contComp = await client.StreamCompletionAsync(followPlan, forwardDelta, onStage, token).ConfigureAwait(false);
                     RequestRecord contRec = BuildRequestRecord(followPlan, contComp);
                     LastRequests.Add(contRec);
@@ -1080,7 +1136,8 @@ internal sealed class DirectorSession
 
                     if (token.IsCancellationRequested || contComp.ErrorKind == TextBackendErrorKind.Cancelled)
                     {
-                        result.Cancelled = true;
+                        KeepInterruptedComparison(result,cand,streamed);
+                    result.Cancelled = true;
                         break;
                     }
 
@@ -1088,7 +1145,7 @@ internal sealed class DirectorSession
                     {
                         cand.Incomplete = true;
                         cand.ErrorMessage = string.IsNullOrEmpty(contComp.ErrorMessage) ? "对比自动续写中断。" : contComp.ErrorMessage;
-                        acc = PromptComposer.JoinContinuation(acc, contComp.Text ?? "");
+                        acc = PromptComposer.JoinContinuation(acc, PolishText.FreshPart(acc, contComp.Text));
                         break;
                     }
 
@@ -1099,7 +1156,7 @@ internal sealed class DirectorSession
                         break;
                     }
 
-                    acc = PromptComposer.JoinContinuation(acc, chunk);
+                    acc = PromptComposer.JoinContinuation(acc, PolishText.FreshPart(acc, chunk));
                     cand.FinishReason = contComp.FinishReason ?? "";
                     cand.RequestId = followPlan.RequestId;
                     isCut = contComp.IsCut;
@@ -1108,6 +1165,7 @@ internal sealed class DirectorSession
                 if (result.Cancelled) break;
 
                 if (isCut && !cand.Incomplete) { cand.Incomplete = true; cand.ErrorMessage = "达到输出上限，未生成完整版本。"; }
+                if (!cand.Incomplete && HistoryTurn.FinishBlocked(cand.FinishReason)) { cand.Incomplete = true; cand.ErrorMessage = "服务端过滤或中断了内容，未生成完整版本。"; }
                 cand.Text = acc.Trim();
                 if (string.IsNullOrWhiteSpace(cand.Text) && string.IsNullOrEmpty(cand.ErrorMessage))
                 {
@@ -1118,13 +1176,15 @@ internal sealed class DirectorSession
             }
             catch (OperationCanceledException)
             {
-                result.Cancelled = true;
+                KeepInterruptedComparison(result,cand,streamed);
+                    result.Cancelled = true;
                 break;
             }
             catch (DirectorTextException ex)
             {
                 cand.Incomplete = true;
                 cand.ErrorMessage = ex.Message;
+                cand.Text=streamed.CleanText();
                 result.Candidates.Add(cand);
             }
         }
@@ -1252,7 +1312,7 @@ internal sealed class DirectorSession
     static bool IsDuplicateContinuation(string accumulated, string chunk)
     {
         string trimmedChunk = (chunk ?? "").Trim();
-        if (trimmedChunk.Length == 0) return true;
+        if (trimmedChunk.Length == 0 || PolishText.FreshPart(accumulated, chunk).Trim().Length == 0) return true;
 
         string trimmedAcc = (accumulated ?? "").Trim();
         if (string.Equals(trimmedAcc, trimmedChunk, StringComparison.Ordinal)) return true;

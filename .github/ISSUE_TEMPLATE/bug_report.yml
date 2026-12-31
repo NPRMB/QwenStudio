@@ -1,4 +1,4 @@
-name: 问题反馈 / Bug Report
+﻿name: 问题反馈 / Bug Report
 description: 反馈安装、环境识别、AI 视觉导演、断线重连或生图异常（请先遮盖个人路径、API Key 与隐私提示词）
 title: "[Bug] "
 labels: ["bug"]
@@ -12,8 +12,8 @@ body:
     attributes:
       label: 使用版本与形态
       options:
-        - V3.2.0 beta2 安装版 (Setup.exe)
-        - V3.2.0 beta2 免安装版 (Windows-x64.zip)
+        - V4.0 Beta2 安装版 (Setup.exe)
+        - V4.0 Beta2 免安装版 (Windows-x64.zip)
         - V3.1.4 或更早版本
         - 自行编译源码
     validations:

@@ -432,7 +432,7 @@ internal sealed class LlamaClient : ITextInferenceClient
                     ? parser.PredictedPerSecond
                     : (compTokens > 0 ? compTokens / Math.Max(0.001, totalSec) : 0.0);
                 double peakProc = backend.ReadProcessPeakGiB();
-                string finalText = textBuilder.ToString();
+                string finalText = SseParser.CleanReply(textBuilder.ToString());
 
                 var result = new CompletionResult
                 {

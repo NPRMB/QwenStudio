@@ -1,18 +1,24 @@
-![Qwen Studio](docs/banner.png)
+﻿![Qwen Studio](docs/banner.png)
 
 # Qwen Studio · 千问画室
 
-[简体中文](README.md) · [Windows installer](https://github.com/NPRMB/QwenStudio/releases/download/v3.2.0-beta3/QwenStudio-3.2.0-beta3-Setup.exe) · [Portable ZIP](https://github.com/NPRMB/QwenStudio/releases/download/v3.2.0-beta3/QwenStudio-3.2.0-beta3-Windows-x64.zip) · [Release notes and checksums](https://github.com/NPRMB/QwenStudio/releases/tag/v3.2.0)
+[简体中文](README.md) · [Windows installer](https://github.com/NPRMB/QwenStudio/releases/download/v4.0.0-beta2/QwenStudio-4.0.0-beta2-Setup.exe) · [Portable ZIP](https://github.com/NPRMB/QwenStudio/releases/download/v4.0.0-beta2/QwenStudio-4.0.0-beta2-Windows-x64.zip) · [Release notes and checksums](https://github.com/NPRMB/QwenStudio/releases/tag/v4.0.0-beta2)
 
 [![Build & Smoke Test](https://github.com/NPRMB/QwenStudio/actions/workflows/build-test.yml/badge.svg)](https://github.com/NPRMB/QwenStudio/actions/workflows/build-test.yml)
 
-Qwen Studio is an independent, Chinese-language WPF desktop app for local image generation and editing with Qwen-Image 2.1 Turbo and ComfyUI, plus an optional AI Visual Director introduced in V3.2.0 beta3. It supports text prompts, up to two reference images, sequential batches, advanced sampling controls, seven themes and three motion levels.
+Qwen Studio is an independent, Chinese-language WPF desktop app for local image generation and editing with Qwen-Image 2.1 Turbo and ComfyUI, plus an optional AI Visual Director introduced in V4.0. It supports text prompts, up to two reference images, sequential batches, advanced sampling controls, seven themes and three motion levels.
 
 **Windows 10/11 x64 · NVIDIA discrete GPU · .NET Framework 4.8 · Adults only**
 
 The app adds no prompt or output moderation. Use material you have permission to use. Review outputs before sharing. Generated PNGs may contain prompts and editable workflows.
 
 ![V3.1.4 running on a GTX 1070](docs/tide.png)
+
+## V4.0 Beta2
+
+Step 3 of the five-step setup wizard offers local Qwen4, a compatible online service, or setup later. Skip it to use image generation immediately. Select 视觉导演 under the prompt to enable the assistant later. The wizard checks the weights and runtime separately, reuses local files and lists links for missing components. Online access requires explicit approval for the chosen endpoint.
+
+Each turn keeps up to eight versions in memory. Incomplete replies stay separate from accepted chat history. Copy or continue the visible fragment. A filtered reply can be copied or regenerated. Switching to an earlier version saves subsequent turns as a branch. Inline and side-by-side comparison never edit the text. Save important drafts outside the application before closing it.
 
 ## One whale, two skies
 
@@ -33,7 +39,7 @@ Both images were produced locally on a GTX 1070 with 8 GB VRAM. The second promp
 3. The wizard checks common locations, then scans local fixed drives for missing files. You can stop the search. Only approve an existing runtime if you trust its Python interpreter and code.
 4. Download missing components through the wizard. Keep the originals in place if using a shared runtime. Run calibration to choose an image size.
 
-The app ships without weights, llama.cpp or a complete Python or ComfyUI environment. The optional Visual Director uses local Qwen4 by default. Switching to an online endpoint requires explicit confirmation. After an upgrade from beta2, re-enter the key for the approved endpoint. Private exports omit message bodies. Full exports contain the original conversation. The beta3 regression suite covers local and loopback inference workflows. See [upgrade notes](UPGRADE.md).
+The app ships without weights, llama.cpp or a complete Python or ComfyUI environment. The optional Visual Director uses local Qwen4 by default. Switching to an online endpoint requires explicit confirmation. After an upgrade from V3.2.0 beta2, re-enter the key for the approved endpoint. Private exports omit message bodies. Full exports contain the original conversation. Quick polish keeps the original prompt and the last eight versions, with fresh-seed rewrites, one-step adjustments and a side-by-side comparison. See [upgrade notes](UPGRADE.md).
 
 ![Qwen Studio main window on a GTX 1070, 1024 × 1024 image generated in 2 min 59 s](docs/screenshot-main.png)
 

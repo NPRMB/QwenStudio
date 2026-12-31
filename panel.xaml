@@ -1,7 +1,7 @@
 ﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
- Title="千问画室 V3.2.0 beta3 无审查版" Width="1180" Height="800" MinWidth="928" MinHeight="664" AllowDrop="True"
+ Title="千问画室 V4.0 Beta2 无审查版" Width="1180" Height="800" MinWidth="928" MinHeight="664" AllowDrop="True"
  WindowStartupLocation="CenterScreen" Background="{DynamicResource base}" Foreground="{DynamicResource text}"
  FontFamily="Microsoft YaHei UI" FontSize="14" UseLayoutRounding="True"
  TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="Grayscale">
@@ -228,7 +228,7 @@
      <TextBlock FontWeight="Bold" FontSize="18" VerticalAlignment="Center" Text="千问画室" Margin="11,0,7,0"/>
      <Button Name="noticeBadge" shell:WindowChrome.IsHitTestVisibleInChrome="True" Padding="6,2" VerticalAlignment="Center" Background="{DynamicResource accentFill}" Foreground="{DynamicResource mint}" ToolTip="底层模型原生支持无审查生图，画室不额外过滤。点击查看免责声明。">
       <StackPanel>
-       <TextBlock FontSize="10" HorizontalAlignment="Center" Foreground="{DynamicResource mint}" Text="V3.2.0 beta3  ·  无审查版"/>
+       <TextBlock FontSize="10" HorizontalAlignment="Center" Foreground="{DynamicResource mint}" Text="4.0 β2 · 无审查版"/>
        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
         <Path Width="9" Height="10" Stretch="Uniform" Fill="{x:Null}" Stroke="{DynamicResource mint}" StrokeThickness="1.2" Data="M2,6 L12,6 12,14 2,14 Z M4,6 V4 C4,0 10,0 10,4" Margin="0,0,4,0"/>
         <TextBlock Text="UNCENSORED" FontSize="10" FontFamily="Segoe UI" FontWeight="SemiBold" Foreground="{DynamicResource mint}"/>
@@ -301,43 +301,56 @@
             </StackPanel>
            </Button>
            <Button Name="aiProviderPill" Padding="5,2" FontSize="10.5" Background="Transparent" BorderBrush="Transparent" Foreground="{DynamicResource dim}" Content="待配置" ToolTip="文字助手状态 · 点击进入导演设置"/>
+           <Button Name="polishReopen" Visibility="Collapsed" Padding="5,2" FontSize="10.5" Background="Transparent" BorderBrush="{DynamicResource stroke}" Foreground="{DynamicResource mint}" Content="候选" ToolTip="重新打开润色版本"/>
           </StackPanel>
          </DockPanel>
         </Grid>
        </Border>
-       <Border Grid.Row="2" Name="polishCard" Visibility="Collapsed" MaxHeight="268" Margin="0,6,0,0" Padding="9,6" CornerRadius="11" Background="{DynamicResource panel}" BorderBrush="{DynamicResource stroke}" BorderThickness="1">
+       <Border Grid.Row="2" Name="polishCard" Visibility="Collapsed" MaxHeight="290" Margin="0,6,0,0" Padding="9,6" CornerRadius="11" Background="{DynamicResource panel}" BorderBrush="{DynamicResource stroke}" BorderThickness="1">
         <Grid>
          <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
           <RowDefinition Height="Auto"/>
           <RowDefinition Height="Auto"/>
           <RowDefinition Height="*"/>
           <RowDefinition Height="Auto"/>
          </Grid.RowDefinitions>
          <DockPanel Margin="0,0,0,3">
-          <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-           <Button Name="polishStop" Visibility="Collapsed" Content="停止" Padding="6,1" FontSize="11" Foreground="{DynamicResource warning}" BorderBrush="{DynamicResource stroke}" Margin="0,0,4,0"/>
-           <Button Name="polishDismiss" Content="×" Padding="5,0" FontSize="14" ToolTip="收起润色候选"/>
-          </StackPanel>
-          <StackPanel Orientation="Horizontal">
-           <TextBlock Name="polishTitle" Text="AI 润色候选" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource mint}" VerticalAlignment="Center"/>
-           <TextBlock Name="polishStatus" Margin="8,0,0,0" FontSize="11" Foreground="{DynamicResource dim}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-          </StackPanel>
+          <Button Name="polishDismiss" DockPanel.Dock="Right" Content="×" Padding="5,0" FontSize="14" ToolTip="收起，版本会保留到关闭画室"/>
+          <Button Name="polishStop" DockPanel.Dock="Right" Visibility="Collapsed" Content="停止" Padding="6,1" FontSize="11" Foreground="{DynamicResource warning}" BorderBrush="{DynamicResource stroke}" Margin="0,0,4,0"/>
+          <TextBlock Name="polishTitle" DockPanel.Dock="Left" Text="润色候选" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource mint}" VerticalAlignment="Center"/>
+          <TextBlock Name="polishStatus" Margin="8,0,4,0" FontSize="11" Foreground="{DynamicResource dim}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
          </DockPanel>
-         <StackPanel Grid.Row="1">
-          <TextBlock Name="polishNotice" Visibility="Collapsed" FontSize="11" Foreground="{DynamicResource dim}" TextWrapping="Wrap" Margin="0,0,0,2"/>
+         <WrapPanel Name="polishStrip" Grid.Row="1" Margin="0,0,0,2"/>
+         <StackPanel Grid.Row="2">
+          <TextBlock Name="polishNotice" Visibility="Collapsed" Text="文字助手不读取图片，参考图仍由画室处理。" FontSize="11" Foreground="{DynamicResource dim}" TextWrapping="Wrap" Margin="0,0,0,2"/>
           <TextBlock Name="polishStale" Visibility="Collapsed" FontSize="11" Foreground="{DynamicResource warning}" TextWrapping="Wrap" Margin="0,0,0,2"/>
+          <TextBlock Name="polishKeys" Visibility="Collapsed" FontSize="11" Foreground="{DynamicResource warning}" TextWrapping="Wrap" MaxHeight="46" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Margin="0,0,0,2"/>
          </StackPanel>
-         <Border Grid.Row="2" Background="{DynamicResource field}" BorderBrush="{DynamicResource edge}" BorderThickness="1" CornerRadius="8" MaxHeight="135" MinHeight="55">
+         <Border Grid.Row="3" Background="{DynamicResource field}" BorderBrush="{DynamicResource edge}" BorderThickness="1" CornerRadius="8" MaxHeight="135" MinHeight="50">
           <TextBox Name="polishCandidate" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontSize="12" Padding="7,4"/>
          </Border>
-         <WrapPanel Grid.Row="3" Margin="0,5,0,0">
-          <Button Name="polishRestore" Visibility="Collapsed" Content="恢复原文" Padding="6,2" FontSize="11" Margin="0,0,4,0" BorderBrush="{DynamicResource stroke}"/>
-          <Button Name="polishContinue" Content="续写" Visibility="Collapsed" Padding="6,2" FontSize="11" Margin="0,0,4,0"/>
-                <Button Name="polishRetry" Content="重写" Padding="6,2" FontSize="11" Margin="0,0,4,0" BorderBrush="{DynamicResource stroke}"/>
-          <Button Name="polishCopy" Content="复制" Padding="6,2" FontSize="11" Margin="0,0,4,0" BorderBrush="{DynamicResource stroke}"/>
-          <Button Name="polishToDirector" Content="精修" ToolTip="进视觉导演继续多轮精修" Padding="6,2" FontSize="11" Margin="0,0,4,0" BorderBrush="{DynamicResource stroke}"/>
-          <Button Name="polishApply" Content="应用至画室" Padding="8,2" FontSize="11" FontWeight="SemiBold" Background="{DynamicResource accentFill}" Foreground="{DynamicResource mint}" BorderBrush="{DynamicResource mint}"/>
-         </WrapPanel>
+         <StackPanel Grid.Row="4" Margin="0,5,0,0">
+          <WrapPanel Name="polishTweaks" Visibility="Collapsed" Margin="0,0,0,4">
+           <TextBlock Text="重写得" FontSize="11" Foreground="{DynamicResource dim}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+           <Button Name="tweakFaithful" Content="更忠实" Padding="6,2" FontSize="11" Margin="0,0,4,0" BorderBrush="{DynamicResource stroke}" ToolTip="创作自由度降一档，仅本次有效"/>
+           <Button Name="tweakBold" Content="更大胆" Padding="6,2" FontSize="11" Margin="0,0,4,0" BorderBrush="{DynamicResource stroke}" ToolTip="创作自由度升一档，仅本次有效"/>
+           <Button Name="tweakShort" Content="更短" Padding="6,2" FontSize="11" Margin="0,0,4,0" BorderBrush="{DynamicResource stroke}" ToolTip="描述长度降一档，仅本次有效"/>
+           <Button Name="tweakLong" Content="更长" Padding="6,2" FontSize="11" BorderBrush="{DynamicResource stroke}" ToolTip="描述长度升一档，仅本次有效"/>
+          </WrapPanel>
+          <WrapPanel>
+           <Button Name="previousDeck" Visibility="Collapsed" Content="返回上一组" Padding="6,2" FontSize="11" Margin="0,0,4,3"/>
+                      <Button Name="polishRestore" Visibility="Collapsed" Content="恢复原文" Padding="6,2" FontSize="11" Margin="0,0,4,3" BorderBrush="{DynamicResource stroke}"/>
+           <Button Name="polishContinue" Visibility="Collapsed" Content="续写" Padding="6,2" FontSize="11" Margin="0,0,4,3"/>
+           <Button Name="polishRetry" Content="重写" ToolTip="重新生成一版。本地更换种子，在线由发送 Seed 选项决定。" Padding="6,2" FontSize="11" Margin="0,0,4,3" BorderBrush="{DynamicResource stroke}"/>
+           <Button Name="polishTweak" Content="微调" ToolTip="按方向重写一版" Padding="6,2" FontSize="11" Margin="0,0,4,3" BorderBrush="{DynamicResource stroke}"/>
+           <Button Name="polishDiff" Content="对比" ToolTip="高亮任意两版的差异" Padding="6,2" FontSize="11" Margin="0,0,4,3" BorderBrush="{DynamicResource stroke}"/>
+           <Button Name="polishCopy" Content="复制" Padding="6,2" FontSize="11" Margin="0,0,4,3" BorderBrush="{DynamicResource stroke}"/>
+           <Button Name="polishToDirector" Content="精修" ToolTip="进视觉导演继续多轮精修" Padding="6,2" FontSize="11" Margin="0,0,4,3" BorderBrush="{DynamicResource stroke}"/>
+           <Button Name="polishApply" Content="应用" ToolTip="替换画室提示词，不生图" Padding="8,2" FontSize="11" FontWeight="SemiBold" Margin="0,0,4,3" Background="{DynamicResource accentFill}" Foreground="{DynamicResource mint}" BorderBrush="{DynamicResource mint}"/>
+           <Button Name="polishApplyGen" Content="应用并生成" ToolTip="替换画室提示词并立即生图" Padding="8,2" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,3" Background="{DynamicResource mint}" Foreground="{DynamicResource ink}" BorderBrush="{DynamicResource mint}"/>
+          </WrapPanel>
+         </StackPanel>
         </Grid>
        </Border>
        <StackPanel Grid.Row="3">
@@ -538,7 +551,7 @@
      <DockPanel LastChildFill="False" Margin="0,0,0,10">
       <Button Name="onboardCloseBtn" DockPanel.Dock="Right" Content="×" Padding="9,1" FontSize="20" ToolTip="跳过并进入画室"/>
       <Border DockPanel.Dock="Left" HorizontalAlignment="Left" Background="{DynamicResource accentFill}" BorderBrush="{DynamicResource mint}" BorderThickness="1" CornerRadius="10" Padding="10,3" VerticalAlignment="Center">
-       <TextBlock Text="V3.2.0 beta3 新功能  ·  可选" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource mint}"/>
+       <TextBlock Text="V4.0 Beta2 新功能  ·  可选" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource mint}"/>
       </Border>
      </DockPanel>
      <TextBlock Text="配置 AI 视觉导演（文字提示词优化）" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource text}" Margin="0,0,0,6"/>
@@ -578,7 +591,7 @@
       <DockPanel LastChildFill="False" Margin="0,0,0,8">
        <Button Name="guideCloseBtn" DockPanel.Dock="Right" Content="×" Padding="9,1" FontSize="20" ToolTip="关闭指南（Esc）"/>
        <Border DockPanel.Dock="Left" HorizontalAlignment="Left" Background="{DynamicResource accentFill}" BorderBrush="{DynamicResource mint}" BorderThickness="1" CornerRadius="10" Padding="10,3" VerticalAlignment="Center">
-        <TextBlock Text="V3.2.0 beta3  ·  新功能与玩法指南" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource mint}"/>
+        <TextBlock Text="V4.0 Beta2  ·  新功能与玩法指南" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource mint}"/>
        </Border>
       </DockPanel>
       <TextBlock Text="AI 视觉导演 · 完整使用导览" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource text}" Margin="0,0,0,4"/>
@@ -591,13 +604,13 @@
         <Border Background="{DynamicResource field}" BorderBrush="{DynamicResource edge}" BorderThickness="1" CornerRadius="12" Padding="13,11">
          <StackPanel>
           <TextBlock Text="✦ AI 润色（主画室单轮快润）" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource mint}" Margin="0,0,0,5"/>
-          <TextBlock Text="在提示词框写一句想法直接点底部「AI 润色」，在框下展开候选卡流式预览。不自动覆盖原文、不自动提交生图、不污染视觉导演里的多轮对话；支持恢复原文、重写、复制、一键送去「精修」或「应用至画室」。" FontSize="12" Foreground="{DynamicResource dim}" TextWrapping="Wrap"/>
+          <TextBlock Text="写一句想法，点「AI 润色」。原文和最近 8 版都留在候选卡里，点编号就能切换，随时可恢复原文。「重写」生成新版本（在线需开启发送 Seed 才会传递新种子），「微调」可选更忠实、更大胆、更短、更长，「对比」高亮两版差异。「应用」只替换提示词，「应用并生成」会立即生图。" FontSize="12" Foreground="{DynamicResource dim}" TextWrapping="Wrap"/>
          </StackPanel>
         </Border>
         <Border Grid.Column="2" Background="{DynamicResource field}" BorderBrush="{DynamicResource edge}" BorderThickness="1" CornerRadius="12" Padding="13,11">
          <StackPanel>
           <TextBlock Text="● 视觉导演（多轮创作工作台）" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource mint}" Margin="0,0,0,5"/>
-          <TextBlock Text="点「视觉导演」进入沉浸工作台：支持 5 种创作模式、3 条档位滑块、多轮追问改稿、创意提案三选一、固定要求锁定、确认基准稿、命名分支回退、多列对比、11 份预设管理与请求透视。关闭面板保留本次会话，退出画室后不保存聊天历史。" FontSize="12" Foreground="{DynamicResource dim}" TextWrapping="Wrap"/>
+          <TextBlock Text="点「视觉导演」进入沉浸工作台：支持 5 种创作模式、3 条档位滑块、多轮追问改稿、创意提案三选一、固定要求锁定、确认基准稿、命名分支回退、多列对比、11 份预设管理与请求透视。每轮最多保留 8 个版本。切换旧轮版本时，后续对话会另存为分支。停止或断流后的片段可复制、续写，完整后才能应用。关闭面板保留本次会话，退出画室后不保存聊天历史。" FontSize="12" Foreground="{DynamicResource dim}" TextWrapping="Wrap"/>
          </StackPanel>
         </Border>
        </Grid>
@@ -635,6 +648,40 @@
       <Button Name="guideOpenDirectorBtn" DockPanel.Dock="Left" Content="打开视觉导演" Padding="14,8" Background="{DynamicResource accentFill}" Foreground="{DynamicResource mint}" BorderBrush="{DynamicResource stroke}"/>
       <Button Name="guideOkBtn" DockPanel.Dock="Right" Content="我知道了" Padding="18,8" FontWeight="SemiBold" Background="{DynamicResource mint}" Foreground="{DynamicResource ink}" BorderBrush="{DynamicResource mint}"/>
      </DockPanel>
+    </Grid>
+   </Border>
+  </Grid>
+  <Grid Grid.RowSpan="3" Name="diffOverlay" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle" Panel.ZIndex="20" shell:WindowChrome.IsHitTestVisibleInChrome="True" Visibility="Collapsed" Background="#7A0B1018">
+   <Border Name="diffWindow" Width="720" MaxHeight="560" VerticalAlignment="Center" HorizontalAlignment="Center" CornerRadius="20" Background="{DynamicResource pop}" BorderBrush="{DynamicResource stroke}" BorderThickness="1" Padding="22,18">
+    <Grid>
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+     <DockPanel>
+      <Button Name="diffClose" DockPanel.Dock="Right" Content="×" Padding="9,1" FontSize="20" ToolTip="关闭（Esc）"/>
+      <Button Name="diffToggle" Content="并排查看" DockPanel.Dock="Right" Margin="4,0,9,0" Padding="10,4"/>
+            <TextBlock Text="版本对比" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource text}" VerticalAlignment="Center"/>
+      <TextBlock Name="diffSummary" FontSize="12" Foreground="{DynamicResource dim}" VerticalAlignment="Center" Margin="12,3,0,0"/>
+     </DockPanel>
+     <Grid Grid.Row="1" Margin="0,10">
+      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="36"/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <ComboBox Name="diffLeft" Style="{StaticResource option}"/>
+      <TextBlock Grid.Column="1" Text="→" Foreground="{DynamicResource dim}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      <ComboBox Grid.Column="2" Name="diffRight" Style="{StaticResource option}"/>
+     </Grid>
+     <Border Grid.Row="2" Background="{DynamicResource field}" BorderBrush="{DynamicResource edge}" BorderThickness="1" CornerRadius="12" Padding="14,11">
+      <Grid>
+              <Grid Name="diffSplit" Visibility="Collapsed">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="18"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <DockPanel>
+                  <Button Name="copyLeft" Content="复制左侧" DockPanel.Dock="Bottom" Margin="0,10,0,0" Padding="6,4"/>
+                  <ScrollViewer VerticalScrollBarVisibility="Auto"><TextBlock Name="leftText" FontSize="13.5" LineHeight="23" Foreground="{DynamicResource text}" TextWrapping="Wrap"/></ScrollViewer>
+                </DockPanel>
+                <DockPanel Grid.Column="2">
+                  <Button Name="copyRight" Content="复制右侧" DockPanel.Dock="Bottom" Margin="0,10,0,0" Padding="6,4"/>
+                  <ScrollViewer VerticalScrollBarVisibility="Auto"><TextBlock Name="rightText" FontSize="13.5" LineHeight="23" Foreground="{DynamicResource text}" TextWrapping="Wrap"/></ScrollViewer>
+                </DockPanel>
+              </Grid>
+              <ScrollViewer Name="diffScroll" VerticalScrollBarVisibility="Auto"><TextBlock Name="diffText" FontSize="13.5" LineHeight="23" Foreground="{DynamicResource text}" TextWrapping="Wrap"/></ScrollViewer></Grid>
+     </Border>
     </Grid>
    </Border>
   </Grid>
@@ -707,7 +754,7 @@
       <Button Name="manage" Content="环境管理" ToolTip="更换模型 / 校准 / 修复" Foreground="{DynamicResource mint}" BorderBrush="{DynamicResource stroke}" Margin="3,0"/>
       <Button Name="reviewNotice" Content="使用须知与免责声明" Padding="3,7" Foreground="{DynamicResource mint}" BorderBrush="{DynamicResource stroke}" Margin="3,0"/>
      </UniformGrid>
-     <Button Name="featureGuideBtn" Content="V3.2.0 beta3 新功能与玩法指南" Padding="9,7" Margin="3,6,3,0" Foreground="{DynamicResource mint}" BorderBrush="{DynamicResource stroke}" ToolTip="随时查看 AI 润色、视觉导演 5 模式、滑块、预设与显存换班说明"/>
+     <Button Name="featureGuideBtn" Content="V4.0 Beta2 新功能与玩法指南" Padding="9,7" Margin="3,6,3,0" Foreground="{DynamicResource mint}" BorderBrush="{DynamicResource stroke}" ToolTip="随时查看 AI 润色、视觉导演 5 模式、滑块、预设与显存换班说明"/>
      <Border Height="1" Margin="5,12,5,5" Background="{DynamicResource stroke}"/>
      <Button Name="supportButton" Padding="9,7" Margin="3,0" AutomationProperties.Name="支持开发者" ToolTip="自愿赞助 · 所有功能免费开放">
       <Grid Width="293">

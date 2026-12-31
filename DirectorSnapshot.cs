@@ -19,7 +19,7 @@ internal static class DirectorSnapshot
 
     static readonly string[] AllowedBodyKeys =
     {
-        "model", "messages", "stream", "stream_options", "max_tokens",
+        "model", "messages", "stream", "stream_options", "max_tokens", "max_completion_tokens",
         "temperature", "top_p", "top_k", "min_p", "repeat_penalty", "seed",
         "chat_template_kwargs"
     };
@@ -97,7 +97,7 @@ internal static class DirectorSnapshot
 
         var root = new Dictionary<string, object>();
         root["exportedAtUtc"] = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
-        root["version"] = "3.2.0";
+        root["version"] = "4.0.0-beta2";
         root["requests"] = list;
         return root;
     }

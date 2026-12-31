@@ -5,8 +5,8 @@ param(
  [string]$Destination=(Join-Path $PSScriptRoot '..\dist')
 )
 $ErrorActionPreference='Stop'
-$version='3.2.0-beta3'
-$displayVersion='V3.2.0 beta3'
+$version='4.0.0-beta2'
+$displayVersion='V4.0 Beta2'
 $stem="QwenStudio-$version"
 $src=(Resolve-Path -LiteralPath $PSScriptRoot).Path
 $work=Join-Path (Split-Path $src) ('build\release-'+[Guid]::NewGuid().ToString('N').Substring(0,8))
@@ -29,19 +29,24 @@ function New-SetupCover([string]$File) {
     $brand=[Drawing.Font]::new('Microsoft YaHei UI',49,[Drawing.FontStyle]::Bold,[Drawing.GraphicsUnit]::Pixel)
     $subtitle=[Drawing.Font]::new('Segoe UI',21,[Drawing.FontStyle]::Bold,[Drawing.GraphicsUnit]::Pixel)
     $mint=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(132,237,207))
-    $icon=[Drawing.Icon]::new((Join-Path $src 'QwenDesk.ico'),64,64)
+    # The single 192px PNG frame in our ICO needs explicit decoding on .NET Framework 4.8.
+    $raw=[IO.File]::ReadAllBytes((Join-Path $src 'QwenDesk.ico'))
+    $offset=[BitConverter]::ToInt32($raw,18)
+    $length=[BitConverter]::ToInt32($raw,14)
+    $frame=[IO.MemoryStream]::new($raw,$offset,$length,$false)
+    $icon=[Drawing.Image]::FromStream($frame)
     try{
         $g.InterpolationMode=[Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
         $g.TextRenderingHint=[Drawing.Text.TextRenderingHint]::AntiAliasGridFit
         $width=[int]($img.Height*492/942)
         $g.DrawImage($img,[Drawing.Rectangle]::new(0,0,492,942),[Drawing.Rectangle]::new([int](($img.Width-$width)/2),0,$width,$img.Height),[Drawing.GraphicsUnit]::Pixel)
         $g.FillRectangle($shade,0,0,492,942)
-        $g.DrawIcon($icon,[Drawing.Rectangle]::new(38,46,72,72))
+        $g.DrawImage($icon,[Drawing.Rectangle]::new(38,46,72,72))
         $g.DrawString("千问画室",$brand,[Drawing.Brushes]::White,32,136)
         $g.DrawString("QWEN STUDIO   /   $displayVersion",$subtitle,$mint,38,211)
         $g.FillRectangle($mint,40,266,88,5)
         $bmp.Save($File,[Drawing.Imaging.ImageFormat]::Bmp)
-    }finally{foreach($obj in @($icon,$brand,$subtitle,$mint,$shade,$g,$bmp,$img)){$obj.Dispose()}}
+    }finally{foreach($obj in @($icon,$frame,$brand,$subtitle,$mint,$shade,$g,$bmp,$img)){$obj.Dispose()}}
 }
 if($Target -ne 'Source'){
     $payload=Join-Path $work "$stem-Windows-x64"

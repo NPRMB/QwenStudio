@@ -145,6 +145,7 @@ internal sealed class SecretStore
         lock (gate)
         {
             sessionKey = "";
+            explicitKey = true; // a locked file that survives deletion must not revive a cleared key
             DeletePersistedFileLocked();
         }
     }
