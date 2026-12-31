@@ -12,8 +12,8 @@ body:
     attributes:
       label: 使用版本与形态
       options:
-        - V3.2.0 安装版 (Setup.exe)
-        - V3.2.0 免安装版 (Windows-x64.zip)
+        - V3.2.0 beta2 安装版 (Setup.exe)
+        - V3.2.0 beta2 免安装版 (Windows-x64.zip)
         - V3.1.4 或更早版本
         - 自行编译源码
     validations:

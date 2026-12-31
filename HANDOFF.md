@@ -1,4 +1,4 @@
-﻿# 千问画室 V3.2.0 无审查版 开发交接
+﻿# 千问画室 V3.2.0 beta2 无审查版 开发交接
 
 这份文档给接手源码的人和编程 Agent。所有路径以本文件所在的 `src` 为起点。没有原作者的电脑、聊天记录或本地模型，也能阅读、改界面和编译。要实际生成图片，仍需匹配的 NVIDIA 设备、驱动、ComfyUI 和模型。
 
@@ -205,7 +205,7 @@ WPF 以设备无关单位排版。100% 缩放下 1 单位通常对应 1 个物�
 | 3.1.2 | 发布者反馈：GTX 1070、RTX 4080、RTX 3060 笔记本已跑通，安装、覆盖升级和卸载均已测试。GTX 1070 截图记录 1024 × 1024 用时 02:59。RTX 4060 笔记本测试中。 | 未附逐项测试日志。不代表所有驱动、模型、附加清理选项和专业参数组合均已覆盖。 |
 | 3.1.3 | 发布者反馈：已测试，未发现问题。 | 未附显卡型号和逐项测试日志。 |
 | 3.1.4 | 已通过主程序、SetupSupport、Inno 安装包、免安装包、源码包完整编译，离线测试程序 43 项断言全部通过。 | 打包机未执行安装器交互界面或实机 GPU 出图；实机表现沿用相同推理链路，仍以用户硬件实测为准。 |
-| 3.2.0 | 已通过主程序、SetupSupport、Inno 安装包、免安装包与源码包构建；离线测试 299/299 通过（43 项既有 + 256 项视觉导演），Python V5 ↔ C# 对比 3,200 矩阵 + 369 扩展场景 0 差异；GTX 1070 8 GB / 24 GB 内存独立测试目录实测通过 Qwen4 16K 冷/热推理（冷载 18.3s / 15.58–16.86 tok/s / 峰值显存 6953 MiB）、1.56s 卸载交接与 1024×1024 生图（基线 168.14s vs 交接后 167.51s，PNG 零对话泄漏）；16 张 WPF 实机窗口截图覆盖 L1–L4、7 主题、3 档动效、125%/150% DPI 与向导非阻塞。 | 本机未在全新 Windows PC 上跑完整交互式 Inno 安装/卸载界面，亦未在 RTX 3060 / 4080 实机复测；实测耗时仅代表当前单机 GTX 1070 配置，不代表其他显卡或驱动表现。 |
+| 3.2.0 beta2 | 已通过主程序、SetupSupport、Inno 安装包、免安装包与源码包构建；离线测试 303/303 通过（43 项既有 + 260 项视觉导演含覆盖升级引导持久化），Python V5 ↔ C# 对比 3,200 矩阵 + 369 扩展场景 0 差异；GTX 1070 8 GB / 24 GB 内存独立测试目录实测通过 Qwen4 16K 冷/热推理（冷载 18.3s / 15.58–16.86 tok/s / 峰值显存 6953 MiB）、1.56s 卸载交接与 1024×1024 生图（基线 168.14s vs 交接后 167.51s，PNG 零对话泄漏）；18 组 WPF 实机窗口截图覆盖覆盖升级 1 步可选引导、`sizes Height="62"` 无裁切校验、内嵌提示词底栏、L1–L4、7 主题、3 档动效、125%/150% DPI 与向导非阻塞（107/107 PASS）。 | 本机未在全新 Windows PC 上跑完整交互式 Inno 安装/卸载界面，亦未在 RTX 3060 / 4080 实机复测；实测耗时仅代表当前单机 GTX 1070 配置，不代表其他显卡或驱动表现。 |
 
 下一位维护者在获得测试授权后，可以按以下顺序验证。若只要求阅读、出方案或打包，遵守当次任务边界。
 
@@ -332,7 +332,7 @@ Inno 负责自己的应用清单和系统注册项，交互卸载前可额外选
 - **自动编码门禁与 C# 5 红线**：`build.ps1` 已内置非 ASCII 源码的 UTF-8 BOM 自动检查（覆盖 `.ps1`、`.cs`、`installer\*.cs`、`.iss`、`.isl`、`tests\*.cs`）。任何 AI Agent 用无 BOM 工具改写中文源码后都会在编译首步收到明确报错，按 UTF-8 with BOM 重新保存即可。系统 `csc.exe` 仅支持 C# 5，切勿引入 C# 6+ 语法。
 - **测试与 GitHub CI**：`tests/Smoke.cs` 现包含 `DriverAndQueueTests`（覆盖 SM 6.1 / 8.6 / 8.9 / 12.0 / 5.2 与 CUDA 驱动兼容边界及 `Desk.Queued`），`tests/DiscoveryTests.cs` 缩短了沙箱目录前缀以兼容 CI 和较深的工作路径。仓库内 `.github/workflows/build-test.yml` 在 `windows-latest` 上自动验证主程序、安装辅助程序、43 项离线测试及免安装/源码打包，并由 `release.ps1` 同步收入 `Source.zip`。
 
-## 17. V3.2.0 可选 AI 视觉导演、本地/在线双引擎与测试隔离
+## 17. V3.2.0 beta2 可选 AI 视觉导演、本地/在线双引擎、覆盖升级引导与测试隔离
 
 完整改动见 [升级报告](UPGRADE.md)。本版保持 `AppId`、`NoticeRevision = "1.1"`、`Catalog.All` 生图模型清单、工作流图结构与 `settings.json` 结构零破坏性变更。
 
@@ -342,7 +342,8 @@ Inno 负责自己的应用清单和系统注册项，交互卸载前可额外选
 - **GPU 串行协同**：`InferenceCoordinator` 以 `gpuGate` 串行保护本地 `llama-server` 与 ComfyUI 生图（生图前调用 `AcquireForImageAsync` 释放本地文字模型，生图批次结束由 `EndRun` 调用 `ReleaseImage`；默认 120s 空闲自动卸载），并用独立 `onlineTextGate` 允许在线 API 在本地生图期间并发运行。
 - **隔离测试开关 `QWENSTUDIO_TEST_HOME`**：未设置时生产行为与 V3.1.4 100% 一致。设置为本机有效非重解析路径时，`StudioSetup.MutexName` 切换为 `Local\QwenStudio3.UI.Test.<sha8>`，`KnownHome()` 锁定测试目录，`Notice.cs` 仅读写 `<TestHome>\Studio\Studio.notice`，`ValidateAndSave` 跳过 `AppDir\Studio.home` 与桌面快捷方式创建。
 - **目录与卸载边界**：`Deploy.CheckHome` / `CheckPrivate` 放行 `TextEngine`（需 `.qwen-data-v3`）、`Studio\runtime\llama-server.log*` / `llm-sessions` 与 `Config\director.json` / `director.secret` / `DirectorPresets`。`SetupSupport.RemoveOptions` 清理 `logs` 时含 `llama-server.log*` 与自管 `llm-sessions`，清理 `prefs` 时含 `director.json` / `director.secret` 且**保留 `Config\DirectorPresets`**，自管 `TextEngine` 作为独立未默认勾选选项且绝不触碰外部文字模型目录。
-- **测试与干净源码验证**：`tests\Smoke.cs` 接入 `DirectorTests.RunAll()`（299/299 离线通过：43 项既有 + 256 项视觉导演；Python V5 ↔ C# 对比 3,200 矩阵 + 369 扩展项 0 差异）；`release.ps1` 将 `.gitattributes`、`DirectorPresets\*.txt`、`DirectorAssets\*.json` 与 `Director.xaml` 纳入 `Source.zip`，`.github\workflows\build-test.yml` 在 CI 中额外验证从 `Source.zip` 干净解压重编并跑通全量离线测试。
+- **测试与干净源码验证**：`tests\Smoke.cs` 接入 `DirectorTests.RunAll()`（303/303 离线通过：43 项既有 + 260 项视觉导演，含覆盖升级 `OnboardingCompleted` 持久化测试；Python V5 ↔ C# 对比 3,200 矩阵 + 369 扩展项 0 差异）；`release.ps1` 将 `.gitattributes`、`DirectorPresets\*.txt`、`DirectorAssets\*.json` 与 `Director.xaml` 纳入 `Source.zip`，`.github\workflows\build-test.yml` 在 CI 中额外验证从 `Source.zip` 干净解压重编并跑通全量离线测试。
+- **V3.2.0 beta2 专项修复**：(1) 覆盖升级首次启动增加轻量 1 步「配置 AI 视觉导演（可选）」引导浮层（由 `Config\director.json` `OnboardingCompleted` 控制，仅弹一次，不动 ComfyUI 配置与校准，支持本机 Qwen4 一键原位复用 / 在线 API / 跳过）；(2) 恢复左侧画幅按钮 `sizes Height="62"`、种子 `42`、生成按钮 `48` 原版比例，并将「AI 润色 / 视觉导演 / 状态」内嵌至提示词框底栏，消除 1:1–7:4 底部数字裁切并收回 26px 垂直空间。
 - **GTX 1070 8 GB / 24 GB 实机基准（独立测试目录，外部只读复用 Qwen4 + ComfyUI）**：
   - 本地 Qwen4 (`IQ2_XS`, 16384 ctx, Repair LoRA 开, CUDA `--fit on`)：llama-server 冷载 18.3s（首次 24 GB SHA-256 校验另需 56.7s），首轮 TTFT 28.32s / 15.58 tok/s / 峰值显存 6952 MiB / 峰值 RSS 11200 MiB；热轮 TTFT 3.32–6.10s / 16.12–16.86 tok/s / 峰值显存 6953–7129 MiB；卸载释放 1.56–1.63s（显存回落至 926–1096 MiB，0 残留进程）。
   - 1024×1024 生图（seed 42）：无文字助手基线 168.14s（峰值显存 7375 MiB）；连续 3 轮本地润色后经 `AcquireForImageAsync` 自动卸载并出图 167.51s（含卸载总计 169.06s，峰值显存 7421 MiB），输出 PNG 元数据零对话历史/预设/密钥/本机路径泄漏。

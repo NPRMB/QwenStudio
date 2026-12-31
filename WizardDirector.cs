@@ -399,10 +399,23 @@ internal static partial class Wizard
             {
                 var chk = UI<CheckBox>("enableDirectorSetup");
                 bool enabled = chk != null && chk.IsChecked == true;
-                if (!enabled)
-                    return "\nAI 视觉导演：暂未启用（可随时在画室内配置本地模型或在线 API）。";
-
                 string homePath = plan.Home;
+                if (!enabled)
+                {
+                    await Task.Run(() => {
+                        try
+                        {
+                            string configDir = Path.Combine(homePath, "Config");
+                            Directory.CreateDirectory(configDir);
+                            DirectorSettings cfg = DirectorSettings.Load(configDir);
+                            cfg.OnboardingCompleted = true;
+                            DirectorSettings.Save(configDir, cfg);
+                        }
+                        catch (Exception) { }
+                    }, token);
+                    return "\nAI 视觉导演：暂未启用（可随时在画室内配置本地模型或在线 API）。";
+                }
+
                 string downloadsPath = plan.Downloads ?? "";
                 string customFolder = (Box("directorFolder").Text ?? "").Trim();
                 TextEnvironmentScan snapshot = directorScan;
@@ -414,6 +427,7 @@ internal static partial class Wizard
                         Directory.CreateDirectory(configDir);
                         DirectorSettings cfg = DirectorSettings.Load(configDir);
                         cfg.Enabled = true;
+                        cfg.OnboardingCompleted = true;
 
                         TextEnvironmentScan scan = snapshot ?? TextAssets.ProbeQuick(homePath, downloadsPath, customFolder, customFolder);
                         string appTextEngine = Path.Combine(homePath, "TextEngine");

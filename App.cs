@@ -18,9 +18,9 @@ using Map = System.Collections.Generic.Dictionary<string, object>;
 
 [assembly: AssemblyTitle("千问画室 · 无审查版")]
 [assembly: AssemblyProduct("千问画室 · 无审查版")]
-[assembly: AssemblyVersion("3.2.0.0")]
-[assembly: AssemblyFileVersion("3.2.0.0")]
-[assembly: AssemblyInformationalVersion("3.2.0")]
+[assembly: AssemblyVersion("3.2.0.2")]
+[assembly: AssemblyFileVersion("3.2.0.2")]
+[assembly: AssemblyInformationalVersion("3.2.0 beta2")]
 
 internal sealed partial class Desk : IDisposable
 {
@@ -208,7 +208,7 @@ internal sealed partial class Desk : IDisposable
         B("generate").Click += delegate { Generate(); };
         B("cancel").Click += delegate { CancelJob(); };
         win.PreviewKeyDown += (s,e) => {
-            if (!e.Handled && !DirectorOpen && e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
+            if (!e.Handled && !DirectorOpen && !OnboardingOpen && e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
             {
                 e.Handled = true;
                 Generate();

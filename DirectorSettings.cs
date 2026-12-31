@@ -9,6 +9,7 @@ internal sealed class DirectorSettings
 {
     public int Schema = 1;
     public bool Enabled = true;
+    public bool OnboardingCompleted = false;    // false on fresh V3.1.x overwrite upgrade -> triggers 1-time optional guide
     public string Provider = "local";           // "local" | "remote" (default ALWAYS "local")
     public int IdleUnloadSeconds = 120;         // 0 = disabled; default 120s
     public string ModelsOrigin = "none";        // "none" | "external" | "app_owned"
@@ -56,6 +57,7 @@ internal sealed class DirectorSettings
         {
             Schema = Schema,
             Enabled = Enabled,
+            OnboardingCompleted = OnboardingCompleted,
             Provider = Provider,
             IdleUnloadSeconds = IdleUnloadSeconds,
             ModelsOrigin = ModelsOrigin,
@@ -177,6 +179,8 @@ internal sealed class DirectorSettings
             var s = new DirectorSettings();
             s.Schema = ReadInt(dict, "Schema", 1);
             s.Enabled = ReadBool(dict, "Enabled", true);
+            bool hasOnboardingKey = dict.ContainsKey("OnboardingCompleted");
+            s.OnboardingCompleted = ReadBool(dict, "OnboardingCompleted", false);
             s.Provider = ReadString(dict, "Provider", "local");
             s.IdleUnloadSeconds = ReadInt(dict, "IdleUnloadSeconds", 120);
             s.ModelsOrigin = ReadString(dict, "ModelsOrigin", "none");
@@ -206,6 +210,13 @@ internal sealed class DirectorSettings
             s.DefaultLengthLevel = ReadInt(dict, "DefaultLengthLevel", 3);
             s.DefaultStyle = ReadString(dict, "DefaultStyle", "自动");
             s.Normalize();
+            if (!hasOnboardingKey && (
+                string.Equals(s.Provider, "remote", StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(s.ModelsOrigin, "none", StringComparison.OrdinalIgnoreCase)
+                || !string.IsNullOrWhiteSpace(s.ModelsRoot)))
+            {
+                s.OnboardingCompleted = true;
+            }
             return s;
         }
         catch (Exception)
@@ -227,6 +238,7 @@ internal sealed class DirectorSettings
         var payload = new Dictionary<string, object>();
         payload["Schema"] = clean.Schema;
         payload["Enabled"] = clean.Enabled;
+        payload["OnboardingCompleted"] = clean.OnboardingCompleted;
         payload["Provider"] = clean.Provider;
         payload["IdleUnloadSeconds"] = clean.IdleUnloadSeconds;
         payload["ModelsOrigin"] = clean.ModelsOrigin;

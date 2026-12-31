@@ -5,7 +5,8 @@ param(
  [string]$Destination=(Join-Path $PSScriptRoot '..\dist')
 )
 $ErrorActionPreference='Stop'
-$version='3.2.0'
+$version='3.2.0-beta2'
+$displayVersion='V3.2.0 beta2'
 $stem="QwenStudio-$version"
 $src=(Resolve-Path -LiteralPath $PSScriptRoot).Path
 $work=Join-Path (Split-Path $src) ('build\release-'+[Guid]::NewGuid().ToString('N').Substring(0,8))
@@ -37,7 +38,7 @@ function New-SetupCover([string]$File) {
         $g.FillRectangle($shade,0,0,492,942)
         $g.DrawIcon($icon,[Drawing.Rectangle]::new(38,46,72,72))
         $g.DrawString("千问画室",$brand,[Drawing.Brushes]::White,32,136)
-        $g.DrawString("QWEN STUDIO     /     $version",$subtitle,$mint,38,211)
+        $g.DrawString("QWEN STUDIO   /   $displayVersion",$subtitle,$mint,38,211)
         $g.FillRectangle($mint,40,266,88,5)
         $bmp.Save($File,[Drawing.Imaging.ImageFormat]::Bmp)
     }finally{foreach($obj in @($icon,$brand,$subtitle,$mint,$shade,$g,$bmp,$img)){$obj.Dispose()}}

@@ -56,7 +56,7 @@ internal sealed partial class Desk
         {
             int index = panel.Children.Count;
             var b = new Button {
-                Margin = new Thickness(index == 0 ? 0 : 7,0,0,0), Padding = new Thickness(0,5,0,4),
+                Margin = new Thickness(index == 0 ? 0 : 7,0,0,0), Padding = new Thickness(0,5,0,5),
                 ToolTip = widths[index] + " × " + heights[index]
             };
             AutomationProperties.SetName(b, label);
@@ -67,10 +67,10 @@ internal sealed partial class Desk
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
             shape.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding("Foreground") { Source = b });
-            var stack = new StackPanel();
+            var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             stack.Children.Add(new Border { Child = shape, Height = 26 });
             stack.Children.Add(new TextBlock { Text = label, FontFamily = new FontFamily("Segoe UI"),
-                FontWeight = FontWeights.SemiBold, FontSize = 13, Margin = new Thickness(0,5,0,0),
+                FontWeight = FontWeights.SemiBold, FontSize = 13, Margin = new Thickness(0,4,0,0),
                 HorizontalAlignment = HorizontalAlignment.Center });
             b.Content = stack;
             b.Click += delegate { Pick(index); };

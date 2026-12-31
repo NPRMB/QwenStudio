@@ -17,7 +17,7 @@ internal static class Program
         {
             if(!first){
                 try { Desk.ActivateExisting(); } catch (Exception) { }
-                MessageBox.Show("画室已在运行。请从右上角主题菜单进入「环境管理」。","千问画室 V3.2.0 无审查版");
+                MessageBox.Show("画室已在运行。请从右上角主题菜单进入「环境管理」。","千问画室 V3.2.0 beta2 无审查版");
                 return 0;
             }
             try {
@@ -33,7 +33,7 @@ internal static class Program
             }catch(Exception e){
                 string log=Path.Combine(StudioSetup.TestHomeOverride??StudioSetup.AppDir,"startup-error.log");
                 try { File.WriteAllText(log,e.ToString()); } catch(Exception){log="当前目录不可写";}
-                MessageBox.Show(e.GetBaseException().Message+"\n\n启动日志  "+log,"千问画室 V3.2.0 无审查版",MessageBoxButton.OK,MessageBoxImage.Error);
+                MessageBox.Show(e.GetBaseException().Message+"\n\n启动日志  "+log,"千问画室 V3.2.0 beta2 无审查版",MessageBoxButton.OK,MessageBoxImage.Error);
                 return 1;
             }finally {mutex.ReleaseMutex();}
         }

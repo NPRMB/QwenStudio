@@ -1488,6 +1488,29 @@ internal static class DirectorTests
                 "QWENSTUDIO_TEST_HOME scopes KnownHome()");
             Assert(StudioSetup.MutexName.StartsWith(@"Local\QwenStudio3.UI.Test.", StringComparison.Ordinal) && StudioSetup.MutexName.Length == @"Local\QwenStudio3.UI.Test.".Length + 8,
                 "QWENSTUDIO_TEST_HOME isolates mutex to Local\\QwenStudio3.UI.Test.<sha8>");
+
+            // V3.2.0 beta2 upgrade onboarding persistence tests
+            string onbDir = Path.Combine(dir, "onb-cfg");
+            Directory.CreateDirectory(onbDir);
+            DirectorSettings freshUpgrade = DirectorSettings.Load(onbDir);
+            Assert(!freshUpgrade.OnboardingCompleted, "Overwrite upgrade without director.json has OnboardingCompleted=false");
+
+            freshUpgrade.OnboardingCompleted = true;
+            DirectorSettings.Save(onbDir, freshUpgrade);
+            DirectorSettings afterDismiss = DirectorSettings.Load(onbDir);
+            Assert(afterDismiss.OnboardingCompleted, "OnboardingCompleted=true persists across DirectorSettings Save/Load");
+
+            string legacyDir = Path.Combine(dir, "onb-legacy");
+            Directory.CreateDirectory(legacyDir);
+            File.WriteAllText(Path.Combine(legacyDir, "director.json"), "{\"Schema\":1,\"Provider\":\"local\",\"ModelsOrigin\":\"external\",\"ModelsRoot\":\"J:\\\\models\"}", new UTF8Encoding(false));
+            DirectorSettings legacyConfigured = DirectorSettings.Load(legacyDir);
+            Assert(legacyConfigured.OnboardingCompleted, "Existing pre-configured director.json without OnboardingCompleted key auto-marks completed");
+
+            string legacyEmptyDir = Path.Combine(dir, "onb-legacy-empty");
+            Directory.CreateDirectory(legacyEmptyDir);
+            File.WriteAllText(Path.Combine(legacyEmptyDir, "director.json"), "{\"Schema\":1,\"Provider\":\"local\",\"ModelsOrigin\":\"none\",\"ModelsRoot\":\"\"}", new UTF8Encoding(false));
+            DirectorSettings legacyUnconfigured = DirectorSettings.Load(legacyEmptyDir);
+            Assert(!legacyUnconfigured.OnboardingCompleted, "Unconfigured legacy director.json without OnboardingCompleted key still shows upgrade guide");
         }
         finally
         {

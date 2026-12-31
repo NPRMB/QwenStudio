@@ -207,6 +207,7 @@ internal sealed partial class Desk
     static readonly string[] IdleLabels = { "关闭（不自动卸载）", "60 秒", "120 秒（默认）", "300 秒", "600 秒" };
 
     Grid directorHost;
+    Grid onboardingOverlay;
     FrameworkElement dirView;
     Grid dirModalOverlay;
     TextBox dirInput;
@@ -254,6 +255,7 @@ internal sealed partial class Desk
     Action modalSecondaryAction;
 
     bool DirectorOpen { get { return directorHost != null && directorHost.Visibility == Visibility.Visible; } }
+    bool OnboardingOpen { get { return onboardingOverlay != null && onboardingOverlay.Visibility == Visibility.Visible; } }
     bool DirectorModalOpen { get { return dirModalOverlay != null && dirModalOverlay.Visibility == Visibility.Visible; } }
 
     bool TextWorking
@@ -311,6 +313,7 @@ internal sealed partial class Desk
     void SetupDirector()
     {
         directorHost = At<Grid>("directorHost");
+        onboardingOverlay = At<Grid>("onboardingOverlay");
         string configDir = StudioSetup.Active != null ? StudioSetup.Config : "";
         string dataDir = StudioSetup.Active != null ? StudioSetup.Data : "";
         int gpuIdx = (StudioSetup.Active != null && StudioSetup.Active.Hardware != null) ? StudioSetup.Active.Hardware.GpuIndex : 0;
@@ -346,6 +349,15 @@ internal sealed partial class Desk
         if (B("polishToDirector") != null) B("polishToDirector").Click += delegate { SendPolishToDirector(); };
         if (B("polishApply") != null) B("polishApply").Click += delegate { ApplyPolishCandidate(); };
 
+        // Wire V3.2.0 beta2 upgrade first-run optional onboarding overlay
+        if (B("onboardCloseBtn") != null) B("onboardCloseBtn").Click += delegate { DismissOnboarding(true); };
+        if (B("onboardSkipBtn") != null) B("onboardSkipBtn").Click += delegate { DismissOnboarding(true); };
+        if (B("onboardLocalBtn") != null) B("onboardLocalBtn").Click += delegate { CompleteOnboardingLocal(); };
+        if (B("onboardOnlineBtn") != null) B("onboardOnlineBtn").Click += delegate { CompleteOnboardingOnline(); };
+        if (B("onboardCopyLinksBtn") != null) B("onboardCopyLinksBtn").Click += delegate { CopyLocalDownloadLinks(); };
+        if (B("onboardBrowseBtn") != null) B("onboardBrowseBtn").Click += delegate { BrowseOnboardingFolder(); };
+        if (B("onboardRescanBtn") != null) B("onboardRescanBtn").Click += delegate { BackgroundQuickProbeTextAssets(); };
+
         // Load Director.xaml embedded resource cleanly (zero disk access)
         Stream xamlStream = Resource("Director.xaml");
         if (xamlStream != null && directorHost != null)
@@ -361,7 +373,21 @@ internal sealed partial class Desk
 
         // Key routing after Themes.cs (scrim) and before App.cs (Generate Ctrl+Enter)
         win.PreviewKeyDown += (s, e) => {
-            if (e.Handled || !DirectorOpen) return;
+            if (e.Handled) return;
+            if (OnboardingOpen)
+            {
+                if (e.Key == Key.Escape)
+                {
+                    DismissOnboarding(true);
+                    e.Handled = true;
+                }
+                else if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
+                {
+                    e.Handled = true;
+                }
+                return;
+            }
+            if (!DirectorOpen) return;
             if (e.Key == Key.Escape)
             {
                 if (DirectorModalOpen) CloseDirectorModal();
@@ -388,7 +414,173 @@ internal sealed partial class Desk
         if (StudioSetup.Active == null || string.IsNullOrWhiteSpace(StudioSetup.Home) || !Directory.Exists(StudioSetup.Home))
             return;
         EnsureDirectorInitializedOnDisk();
+        if (directorSettings != null && !directorSettings.OnboardingCompleted)
+            ShowDirectorOnboarding();
         BackgroundQuickProbeTextAssets();
+    }
+
+    void ShowDirectorOnboarding()
+    {
+        if (closing || onboardingOverlay == null) return;
+        HideMenus();
+        if (At<Grid>("zoom").Visibility == Visibility.Visible) Expand(false);
+        onboardingOverlay.Visibility = Visibility.Visible;
+        UpdateOnboardingScanUI();
+        if (Animate) Reveal(onboardingOverlay);
+        SetAmbient();
+    }
+
+    void UpdateOnboardingScanUI()
+    {
+        if (onboardingOverlay == null) return;
+        TextBlock title = L("onboardScanTitle");
+        TextBlock detail = L("onboardScanDetail");
+        Button localBtn = B("onboardLocalBtn");
+        if (title == null || detail == null || localBtn == null) return;
+
+        TextEnvironmentScan scan = cachedTextScan;
+        if (scan == null)
+        {
+            title.Text = "正在快速检测本机已有的 Qwen4 模型与 llama.cpp 运行库…";
+            title.SetResourceReference(TextBlock.ForegroundProperty, "text");
+            detail.Text = "仅只读探测，绝不重复下载，也不向低空间盘符复制 24 GB 模型。";
+            localBtn.Content = "进入本地配置";
+            return;
+        }
+
+        bool ready = scan.WeightsReady && scan.AnyRuntimeReady;
+        if (ready)
+        {
+            string originLabel = scan.Origin == AssetOriginKind.AppOwned ? "画室目录" : "外部原位复用 · 0 B 复制";
+            title.Text = "✓ 已检测到本机 Qwen4 权重与 llama.cpp 运行库（" + originLabel + "）";
+            title.SetResourceReference(TextBlock.ForegroundProperty, "mint");
+            var sb = new StringBuilder();
+            sb.Append("模型目录：").Append(string.IsNullOrWhiteSpace(scan.ModelsRoot) ? "已就绪" : scan.ModelsRoot);
+            sb.Append("\n运行库：").Append(string.IsNullOrWhiteSpace(scan.RuntimeRoot) ? "已就绪" : scan.RuntimeRoot);
+            sb.Append("   ·   已复用 ").Append(FormatHumanBytes(scan.ReusedBytes)).Append("，需下载 0 B");
+            if (!scan.RepairReady) sb.Append("\n提示：未检测到 Repair LoRA（可选，默认关闭时仍可运行）。");
+            detail.Text = sb.ToString();
+            localBtn.Content = "一键复用并启用";
+        }
+        else
+        {
+            title.Text = "未检测到完整的本地 Qwen4 模型与运行库";
+            title.SetResourceReference(TextBlock.ForegroundProperty, "warning");
+            var sb = new StringBuilder();
+            sb.Append("已复用：").Append(FormatHumanBytes(scan.ReusedBytes));
+            sb.Append("  ·  还需下载：").Append(FormatHumanBytes(scan.NeedDownloadBytes));
+            if (!string.IsNullOrWhiteSpace(scan.PairingWarning))
+                sb.Append("\n提示：").Append(scan.PairingWarning);
+            else
+                sb.Append("\n可点击「复制下载链接」用外部下载器下到同一文件夹，再点「选择已有目录」识别；或直接改用在线兼容 API。");
+            detail.Text = sb.ToString();
+            localBtn.Content = "进入本地配置";
+        }
+    }
+
+    static string FormatHumanBytes(long bytes)
+    {
+        if (bytes <= 0) return "0 B";
+        if (bytes >= 1000L * 1000L * 1000L)
+            return (bytes / (1000.0 * 1000.0 * 1000.0)).ToString("0.00", CultureInfo.InvariantCulture) + " GB";
+        if (bytes >= 1000L * 1000L)
+            return (bytes / (1000.0 * 1000.0)).ToString("0.0", CultureInfo.InvariantCulture) + " MB";
+        return (bytes / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + " KB";
+    }
+
+    void DismissOnboarding(bool persist)
+    {
+        if (onboardingOverlay != null) onboardingOverlay.Visibility = Visibility.Collapsed;
+        if (persist && directorSettings != null)
+        {
+            directorSettings.OnboardingCompleted = true;
+            SaveDirectorSettingsQuietly();
+            Say("已跳过文字助手引导 · 随时可点击提示词框底部的「AI 润色」或「视觉导演」开启");
+        }
+        UpdateDirectorStatusUI();
+        SetAmbient();
+    }
+
+    void CompleteOnboardingLocal()
+    {
+        if (directorSettings == null) return;
+        string homePath = StudioSetup.Active != null ? StudioSetup.Home : "";
+        string appTextEngine = string.IsNullOrWhiteSpace(homePath) ? "" : Path.Combine(homePath, "TextEngine");
+        TextEnvironmentScan scan = cachedTextScan;
+        if (scan != null)
+        {
+            if (!string.IsNullOrWhiteSpace(scan.ModelsRoot))
+            {
+                directorSettings.ModelsRoot = scan.ModelsRoot;
+                directorSettings.ModelsOrigin = IsUnderDirectory(scan.ModelsRoot, appTextEngine) ? "app_owned" : "external";
+            }
+            if (!string.IsNullOrWhiteSpace(scan.RuntimeRoot))
+            {
+                directorSettings.RuntimeRoot = scan.RuntimeRoot;
+                directorSettings.RuntimeOrigin = IsUnderDirectory(scan.RuntimeRoot, appTextEngine) ? "app_owned" : "external";
+            }
+        }
+        directorSettings.Provider = "local";
+        directorSettings.Enabled = true;
+        directorSettings.OnboardingCompleted = true;
+        SaveDirectorSettingsQuietly();
+        if (onboardingOverlay != null) onboardingOverlay.Visibility = Visibility.Collapsed;
+        UpdateLocalSummaryText();
+        UpdateDirectorStatusUI();
+        SetAmbient();
+
+        if (scan != null && scan.WeightsReady && scan.AnyRuntimeReady)
+        {
+            Say("AI 视觉导演已就绪（本地 Qwen4 原位复用 · 0 B 复制）");
+        }
+        else
+        {
+            OpenDirector(true);
+            ShowDirectorBanner("请定位或下载 Qwen4 权重与 llama.cpp 运行包，或切换到在线兼容 API。", false);
+        }
+    }
+
+    void CompleteOnboardingOnline()
+    {
+        if (directorSettings != null)
+        {
+            directorSettings.OnboardingCompleted = true;
+            SaveDirectorSettingsQuietly();
+        }
+        if (onboardingOverlay != null) onboardingOverlay.Visibility = Visibility.Collapsed;
+        SetAmbient();
+        OpenDirector(true);
+        SwitchProvider(true);
+    }
+
+    async void BrowseOnboardingFolder()
+    {
+        try
+        {
+            string picked = null;
+            using (var dlg = new Forms.FolderBrowserDialog
+            {
+                Description = "选择包含 Qwen4 权重（双分片）或 llama.cpp 运行包的目录（原位复用，不复制权重）",
+                ShowNewFolderButton = false
+            })
+            {
+                if (dlg.ShowDialog(new Win32Owner(new WindowInteropHelper(win).Handle)) != Forms.DialogResult.OK)
+                    return;
+                picked = dlg.SelectedPath;
+            }
+            if (L("onboardScanTitle") != null) L("onboardScanTitle").Text = "正在扫描所选目录…";
+            string homePath = StudioSetup.Home;
+            string dl = StudioSetup.Active.Downloads ?? "";
+            var scan = await Task.Run(() => TextAssets.ProbeQuick(homePath, dl, picked, picked));
+            if (closing) return;
+            cachedTextScan = scan;
+            UpdateOnboardingScanUI();
+            UpdateDirectorStatusUI();
+        }
+        catch (Exception ex)
+        {
+            if (L("onboardScanDetail") != null) L("onboardScanDetail").Text = "扫描目录失败：" + ex.Message;
+        }
     }
 
     void EnsureDirectorInitializedOnDisk()
@@ -414,17 +606,22 @@ internal sealed partial class Desk
             if (closing) return;
             cachedTextScan = scan;
 
-            // Auto-adopt External ready models if not yet recorded in settings
-            if (scan != null && scan.WeightsReady && string.IsNullOrWhiteSpace(directorSettings.ModelsRoot) && !string.IsNullOrWhiteSpace(scan.ModelsRoot))
+            // Auto-adopt External ready models only when onboarding is already completed;
+            // during first-run upgrade onboarding, display detected paths in the card for explicit 1-click confirmation.
+            if (directorSettings.OnboardingCompleted)
             {
-                directorSettings.ModelsRoot = scan.ModelsRoot;
-                directorSettings.ModelsOrigin = scan.Origin == AssetOriginKind.AppOwned ? "app_owned" : "external";
+                if (scan != null && scan.WeightsReady && string.IsNullOrWhiteSpace(directorSettings.ModelsRoot) && !string.IsNullOrWhiteSpace(scan.ModelsRoot))
+                {
+                    directorSettings.ModelsRoot = scan.ModelsRoot;
+                    directorSettings.ModelsOrigin = scan.Origin == AssetOriginKind.AppOwned ? "app_owned" : "external";
+                }
+                if (scan != null && scan.AnyRuntimeReady && string.IsNullOrWhiteSpace(directorSettings.RuntimeRoot) && !string.IsNullOrWhiteSpace(scan.RuntimeRoot))
+                {
+                    directorSettings.RuntimeRoot = scan.RuntimeRoot;
+                    directorSettings.RuntimeOrigin = scan.Origin == AssetOriginKind.AppOwned ? "app_owned" : "external";
+                }
             }
-            if (scan != null && scan.AnyRuntimeReady && string.IsNullOrWhiteSpace(directorSettings.RuntimeRoot) && !string.IsNullOrWhiteSpace(scan.RuntimeRoot))
-            {
-                directorSettings.RuntimeRoot = scan.RuntimeRoot;
-                directorSettings.RuntimeOrigin = scan.Origin == AssetOriginKind.AppOwned ? "app_owned" : "external";
-            }
+            UpdateOnboardingScanUI();
             UpdateLocalSummaryText();
             UpdateDirectorStatusUI();
         }
@@ -996,9 +1193,22 @@ internal sealed partial class Desk
             toneKey = "dim";
         }
 
+        string pillLabel;
+        if (unconfigured && !TextWorking) pillLabel = "待配置";
+        else if (ts == TextEngineState.Loading) pillLabel = "加载中";
+        else if (ts == TextEngineState.Generating || inlinePolishActive || directorOpActive) pillLabel = "生成中";
+        else if (ts == TextEngineState.Cancelling || ts == TextEngineState.Stopping) pillLabel = "停止中";
+        else if (remote) pillLabel = "在线";
+        else if (llamaClient != null && llamaClient.IsReady) pillLabel = idleRem > 0 ? ("Qwen4 · " + idleRem + "s") : "Qwen4";
+        else pillLabel = "Qwen4";
+
+        var dot = At<System.Windows.Shapes.Ellipse>("aiStatusDot");
+        if (dot != null) dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, toneKey);
+
         if (B("aiProviderPill") != null)
         {
-            B("aiProviderPill").Content = shortLabel;
+            B("aiProviderPill").Content = pillLabel;
+            B("aiProviderPill").ToolTip = longLabel + " · 点击进入导演设置";
             B("aiProviderPill").SetResourceReference(Control.ForegroundProperty, toneKey);
         }
         if (L("llmStatus") != null)

@@ -1,6 +1,8 @@
-﻿#define Ver "3.2.0"
+﻿#define Ver "3.2.0 beta2"
+#define FileVer "3.2.0-beta2"
+#define NumVer "3.2.0.2"
 #ifndef Payload
-  #define Payload "..\..\build\QwenStudio-3.2.0-Windows-x64"
+  #define Payload "..\..\build\QwenStudio-3.2.0-beta2-Windows-x64"
 #endif
 #ifndef Support
   #define Support "..\..\build\support"
@@ -11,7 +13,7 @@ AppName=千问画室
 AppVerName=千问画室 V{#Ver} 无审查版
 AppVersion={#Ver}
 AppPublisher=Qwen Studio
-VersionInfoVersion={#Ver}.0
+VersionInfoVersion={#NumVer}
 VersionInfoDescription=千问画室 · 本地安装程序
 VersionInfoProductName=千问画室
 DefaultDirName={code:DefaultHome}
@@ -22,7 +24,7 @@ MinVersion=10.0
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
 SetupIconFile=..\QwenDesk.ico
-OutputBaseFilename=QwenStudio-{#Ver}-Setup
+OutputBaseFilename=QwenStudio-{#FileVer}-Setup
 OutputDir=..\..\dist
 UninstallFilesDir={app}\Maintenance
 UninstallDisplayName=千问画室 V{#Ver}
