@@ -6,17 +6,26 @@
 
 [![Build & Smoke Test](https://github.com/NPRMB/QwenStudio/actions/workflows/build-test.yml/badge.svg)](https://github.com/NPRMB/QwenStudio/actions/workflows/build-test.yml)
 
-Qwen Studio is an independent, Chinese-language WPF desktop app for local image generation and editing with Qwen-Image 2.1 Turbo and ComfyUI, plus an optional AI Visual Director introduced in V4.0. It supports text prompts, up to two reference images, sequential batches, advanced sampling controls, seven themes and three motion levels.
+Qwen Studio is an independent, Chinese-language WPF desktop app for local uncensored image generation and editing with Qwen-Image 2.1 Turbo and ComfyUI, plus an optional AI prompt-writing helper (V4.0 Beta2). It supports text prompts, up to two reference images, sequential batches, advanced sampling controls, seven themes and three motion levels.
 
-**Windows 10/11 x64 · NVIDIA discrete GPU · .NET Framework 4.8 · Adults only**
+**Windows 10/11 x64 · NVIDIA · .NET Framework 4.8 · Uncensored**
 
 The app adds no prompt or output moderation. Use material you have permission to use. Review outputs before sharing. Generated PNGs may contain prompts and editable workflows.
 
-![V3.1.4 running on a GTX 1070](docs/tide.png)
+![Qwen Studio running on a GTX 1070 with seven desktop themes](docs/tide.png)
 
 ## V4.0 Beta2
 
-Step 3 of the five-step setup wizard offers local Qwen4, a compatible online service, or setup later. Skip it to use image generation immediately. Select 视觉导演 under the prompt to enable the assistant later. The wizard checks the weights and runtime separately, reuses local files and lists links for missing components. Online access requires explicit approval for the chosen endpoint.
+The setup wizard now lets you enable an optional AI prompt-writing helper: uncensored local Qwen4 or a compatible online API. Skip it to use image generation immediately, or select AI 润色 / 视觉导演 under the prompt later to enable it. The wizard checks the weights and runtime separately, reuses local files and lists links for missing components. Online access requires explicit approval for the chosen endpoint.
+
+| Step 3 · Local Qwen4 | Step 3 · Online API | Step 3 · Enable later |
+|:---:|:---:|:---:|
+| [![Step 3 · Local Qwen4](docs/v4-wizard-local.jpg)](docs/v4-wizard-local.jpg) | [![Step 3 · Online API](docs/v4-wizard-online.jpg)](docs/v4-wizard-online.jpg) | [![Step 3 · Enable later](docs/v4-wizard-later.jpg)](docs/v4-wizard-later.jpg) |
+| Step 3 · Local Qwen4: configure weights and runtime separately with guided download links | Step 3 · Online API: fill endpoint and key manually with explicit outbound scope confirmation | Step 3 · Enable later: skip setup without blocking image generation |
+
+![Side-by-side comparison: inline/split toggle with green additions and red removals](docs/v4-diff-split.png)
+
+*Side-by-side comparison: inline/split toggle with green additions and red removals*
 
 Each turn keeps up to eight versions in memory. Incomplete replies stay separate from accepted chat history. Copy or continue the visible fragment. A filtered reply can be copied or regenerated. Switching to an earlier version saves subsequent turns as a branch. Inline and side-by-side comparison never edit the text. Save important drafts outside the application before closing it.
 
@@ -35,11 +44,11 @@ Both images were produced locally on a GTX 1070 with 8 GB VRAM. The second promp
 ## Getting started
 
 1. Choose either the installer or the portable ZIP. Extract the entire ZIP before launching QwenDesk.exe. The binaries are unsigned. Verify the SHA-256 checksums and back up important files.
-2. Choose a dedicated writable directory. Never select an existing ComfyUI folder as the destination. A fresh deployment may need 35 GB or more.
+2. Choose a dedicated writable directory. Never select an existing ComfyUI folder as the destination. Reserve about 20 GB for a fresh image-generation setup (the optional AI prompt-writing helper needs an additional ~25 GB).
 3. The wizard checks common locations, then scans local fixed drives for missing files. You can stop the search. Only approve an existing runtime if you trust its Python interpreter and code.
 4. Download missing components through the wizard. Keep the originals in place if using a shared runtime. Run calibration to choose an image size.
 
-The app ships without weights, llama.cpp or a complete Python or ComfyUI environment. The optional Visual Director uses local Qwen4 by default. Switching to an online endpoint requires explicit confirmation. After an upgrade from V3.2.0 beta2, re-enter the key for the approved endpoint. Private exports omit message bodies. Full exports contain the original conversation. Quick polish keeps the original prompt and the last eight versions, with fresh-seed rewrites, one-step adjustments and a side-by-side comparison. See [upgrade notes](UPGRADE.md).
+The app ships without weights, llama.cpp or a complete Python or ComfyUI environment. The optional AI prompt-writing helper uses local Qwen4 by default. Switching to an online endpoint requires explicit confirmation. After an upgrade from V3.2.0 beta2, re-enter the key for the approved endpoint. Private exports omit message bodies. Full exports contain the original conversation. Quick polish keeps the original prompt and the last eight versions, with fresh-seed rewrites, one-step adjustments and a side-by-side comparison. See [upgrade notes](UPGRADE.md).
 
 ![Qwen Studio main window on a GTX 1070, 1024 × 1024 image generated in 2 min 59 s](docs/screenshot-main.png)
 
