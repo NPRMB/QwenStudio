@@ -208,7 +208,7 @@ internal sealed partial class Desk : IDisposable
         B("generate").Click += delegate { Generate(); };
         B("cancel").Click += delegate { CancelJob(); };
         win.PreviewKeyDown += (s,e) => {
-            if (!e.Handled && !DirectorOpen && !OnboardingOpen && e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
+            if (!e.Handled && !DirectorOpen && !OnboardingOpen && !FeatureGuideOpen && e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
             {
                 e.Handled = true;
                 Generate();

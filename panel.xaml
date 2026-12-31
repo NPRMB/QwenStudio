@@ -564,6 +564,78 @@
     </StackPanel>
    </Border>
   </Grid>
+  <Grid Grid.Row="1" Grid.RowSpan="2" Name="featureGuideOverlay" Visibility="Collapsed" Background="#7A0B1018">
+   <Border Width="680" MaxWidth="720" MaxHeight="610" VerticalAlignment="Center" HorizontalAlignment="Center" CornerRadius="20" Background="{DynamicResource pop}" BorderBrush="{DynamicResource stroke}" BorderThickness="1" Padding="24,20,24,18">
+    <Grid>
+     <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+     </Grid.RowDefinitions>
+     <StackPanel Grid.Row="0" Margin="0,0,0,12">
+      <DockPanel LastChildFill="False" Margin="0,0,0,8">
+       <Button Name="guideCloseBtn" DockPanel.Dock="Right" Content="×" Padding="9,1" FontSize="20" ToolTip="关闭指南（Esc）"/>
+       <Border DockPanel.Dock="Left" HorizontalAlignment="Left" Background="{DynamicResource accentFill}" BorderBrush="{DynamicResource mint}" BorderThickness="1" CornerRadius="10" Padding="10,3" VerticalAlignment="Center">
+        <TextBlock Text="V3.2.0 beta2  ·  新功能与玩法指南" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource mint}"/>
+       </Border>
+      </DockPanel>
+      <TextBlock Text="AI 视觉导演 · 完整使用导览" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource text}" Margin="0,0,0,4"/>
+      <TextBlock Text="从一句话出发，先用文字低成本反复精修，满意后再花时间生图。全模块完全可选，零终端操作，随时可从主题菜单或导演顶栏「? 指南」回看。" FontSize="12.5" Foreground="{DynamicResource dim}" TextWrapping="Wrap"/>
+     </StackPanel>
+     <ScrollViewer Name="guideScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
+      <StackPanel>
+       <Grid Margin="0,0,0,10">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <Border Background="{DynamicResource field}" BorderBrush="{DynamicResource edge}" BorderThickness="1" CornerRadius="12" Padding="13,11">
+         <StackPanel>
+          <TextBlock Text="✦ AI 润色（主画室单轮快润）" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource mint}" Margin="0,0,0,5"/>
+          <TextBlock Text="在提示词框写一句想法直接点底部「AI 润色」，在框下展开候选卡流式预览。不自动覆盖原文、不自动提交生图、不污染视觉导演里的多轮对话；支持恢复原文、重写、复制、一键送去「精修」或「应用至画室」。" FontSize="12" Foreground="{DynamicResource dim}" TextWrapping="Wrap"/>
+         </StackPanel>
+        </Border>
+        <Border Grid.Column="2" Background="{DynamicResource field}" BorderBrush="{DynamicResource edge}" BorderThickness="1" CornerRadius="12" Padding="13,11">
+         <StackPanel>
+          <TextBlock Text="● 视觉导演（多轮创作工作台）" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource mint}" Margin="0,0,0,5"/>
+          <TextBlock Text="点「视觉导演」进入沉浸工作台：支持 5 种创作模式、3 条档位滑块、多轮追问改稿、创意提案三选一、固定要求锁定、确认基准稿、命名分支回退、多列对比、11 份预设管理与请求透视。关闭面板保留本次会话，退出画室后自动清空不留痕迹。" FontSize="12" Foreground="{DynamicResource dim}" TextWrapping="Wrap"/>
+         </StackPanel>
+        </Border>
+       </Grid>
+
+       <Border Background="{DynamicResource field}" BorderBrush="{DynamicResource edge}" BorderThickness="1" CornerRadius="12" Padding="13,11" Margin="0,0,0,10">
+        <StackPanel>
+         <TextBlock Text="1. 五种模式怎么选" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource text}" Margin="0,0,0,6"/>
+         <TextBlock Text="• 文生图（默认）：一句话扩写成完整单幅画面描述，后续对话在同一稿上持续微调。&#x0a;• 图生图：根据你的修改描述生成编辑指令（注：文字助手不读取图片，参考图仍由画室处理）。&#x0a;• 创意提案：首轮自动给出 3 个不同方向卡片，点选其中一张继续深化。&#x0a;• 多轮工作室：边聊边改，必要时追问细节，配合「确认稿件」与「最终稿」精细打磨。&#x0a;• 自由聊天：纯头脑风暴交流，不注入视觉导演创作预设（仅保留你手动设定的固定要求）。" FontSize="12" Foreground="{DynamicResource dim}" TextWrapping="Wrap"/>
+        </StackPanel>
+       </Border>
+
+       <Border Background="{DynamicResource field}" BorderBrush="{DynamicResource edge}" BorderThickness="1" CornerRadius="12" Padding="13,11" Margin="0,0,0,10">
+        <StackPanel>
+         <TextBlock Text="2. 三条独立滑块与 11 份定稿预设" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource text}" Margin="0,0,0,6"/>
+         <TextBlock Text="• 创作自由度（忠实 / 丰富 / 大胆 / 自由）与 内容尺度（自动 / 温和 / 中等 / 强烈 / 极端）完全独立解耦，调整一项绝不改写另一项。&#x0a;• 描述长度（精简 / 标准 / 深度 / 极致，另支持 1–2000 自定义字/词）与 视觉风格、输出语言（中 / 英 / 混 / 自动）自由组合。&#x0a;• 11 份定稿预设内置只读出厂模板，可在高级设置中打开用户副本自定义、查看差异或备份恢复；覆盖升级与卸载清理个人设置均保留你的自定义预设。" FontSize="12" Foreground="{DynamicResource dim}" TextWrapping="Wrap"/>
+        </StackPanel>
+       </Border>
+
+       <Border Background="{DynamicResource field}" BorderBrush="{DynamicResource edge}" BorderThickness="1" CornerRadius="12" Padding="13,11" Margin="0,0,0,10">
+        <StackPanel>
+         <TextBlock Text="3. 进阶实用玩法" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource text}" Margin="0,0,0,6"/>
+         <TextBlock Text="• 固定要求锁定：锁住主角特征、构图或画风等硬要求，多轮改稿不跑偏。&#x0a;• 确认稿件 &amp; 最终稿：把满意一轮标为基准再改局部细节；点「最终稿」收束为干净正文；「应用至画室」只回填不生图，「应用并生成」才正式提交生图。&#x0a;• 命名分支 &amp; 多列对比：保存命名快照随时回退不丢稿；串行对比「中 / 英 / 混」或「中文 / 英文系统预设」，选中后才写入历史。&#x0a;• 请求透视 &amp; 脱敏导出：高级设置内可查看提交前 JSON、Token 分段占用与实际请求，导出自动剔除密钥与本机路径。" FontSize="12" Foreground="{DynamicResource dim}" TextWrapping="Wrap"/>
+        </StackPanel>
+       </Border>
+
+       <Border Background="{DynamicResource field}" BorderBrush="{DynamicResource edge}" BorderThickness="1" CornerRadius="12" Padding="13,11">
+        <StackPanel>
+         <TextBlock Text="4. 本地显存自动换班 &amp; 在线兼容 API" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource text}" Margin="0,0,0,6"/>
+         <TextBlock Text="• 本地 Qwen4（默认）：待机不占显存，按需加载，默认 120 秒空闲自动卸载（可调或关闭）；生图前自动卸载文字模型腾出显存，支持原位外部复用（0 复制、0 重下）。&#x0a;• 在线兼容 API（可选）：在导演高级设置中自填 Base URL、模型名与 API Key（支持本机 DPAPI 加密或仅内存保留），与本地模型共用完全一致的 11 份预设与全部流程；本地失败绝不自动切在线，本地图片与路径绝不外发。" FontSize="12" Foreground="{DynamicResource dim}" TextWrapping="Wrap"/>
+        </StackPanel>
+       </Border>
+      </StackPanel>
+     </ScrollViewer>
+     <DockPanel Grid.Row="2" LastChildFill="False" Margin="0,14,0,0">
+      <Button Name="guideOpenDirectorBtn" DockPanel.Dock="Left" Content="打开视觉导演" Padding="14,8" Background="{DynamicResource accentFill}" Foreground="{DynamicResource mint}" BorderBrush="{DynamicResource stroke}"/>
+      <Button Name="guideOkBtn" DockPanel.Dock="Right" Content="我知道了" Padding="18,8" FontWeight="SemiBold" Background="{DynamicResource mint}" Foreground="{DynamicResource ink}" BorderBrush="{DynamicResource mint}"/>
+     </DockPanel>
+    </Grid>
+   </Border>
+  </Grid>
   <Grid Name="scrim" Grid.RowSpan="3" Background="#01000000" Visibility="Collapsed" shell:WindowChrome.IsHitTestVisibleInChrome="True">
    <Border Name="proSheet" KeyboardNavigation.TabNavigation="Cycle" Width="670" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="23,17,23,19" CornerRadius="19" Background="{DynamicResource pop}" BorderBrush="{DynamicResource stroke}" BorderThickness="1" Visibility="Collapsed">
     <StackPanel>
@@ -633,6 +705,7 @@
       <Button Name="manage" Content="环境管理" ToolTip="更换模型 / 校准 / 修复" Foreground="{DynamicResource mint}" BorderBrush="{DynamicResource stroke}" Margin="3,0"/>
       <Button Name="reviewNotice" Content="使用须知与免责声明" Padding="3,7" Foreground="{DynamicResource mint}" BorderBrush="{DynamicResource stroke}" Margin="3,0"/>
      </UniformGrid>
+     <Button Name="featureGuideBtn" Content="V3.2.0 beta2 新功能与玩法指南" Padding="9,7" Margin="3,6,3,0" Foreground="{DynamicResource mint}" BorderBrush="{DynamicResource stroke}" ToolTip="随时查看 AI 润色、视觉导演 5 模式、滑块、预设与显存换班说明"/>
      <Border Height="1" Margin="5,12,5,5" Background="{DynamicResource stroke}"/>
      <Button Name="supportButton" Padding="9,7" Margin="3,0" AutomationProperties.Name="支持开发者" ToolTip="自愿赞助 · 所有功能免费开放">
       <Grid Width="293">

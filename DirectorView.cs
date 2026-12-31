@@ -208,6 +208,7 @@ internal sealed partial class Desk
 
     Grid directorHost;
     Grid onboardingOverlay;
+    Grid featureGuideOverlay;
     FrameworkElement dirView;
     Grid dirModalOverlay;
     TextBox dirInput;
@@ -256,6 +257,7 @@ internal sealed partial class Desk
 
     bool DirectorOpen { get { return directorHost != null && directorHost.Visibility == Visibility.Visible; } }
     bool OnboardingOpen { get { return onboardingOverlay != null && onboardingOverlay.Visibility == Visibility.Visible; } }
+    bool FeatureGuideOpen { get { return featureGuideOverlay != null && featureGuideOverlay.Visibility == Visibility.Visible; } }
     bool DirectorModalOpen { get { return dirModalOverlay != null && dirModalOverlay.Visibility == Visibility.Visible; } }
 
     bool TextWorking
@@ -314,6 +316,7 @@ internal sealed partial class Desk
     {
         directorHost = At<Grid>("directorHost");
         onboardingOverlay = At<Grid>("onboardingOverlay");
+        featureGuideOverlay = At<Grid>("featureGuideOverlay");
         string configDir = StudioSetup.Active != null ? StudioSetup.Config : "";
         string dataDir = StudioSetup.Active != null ? StudioSetup.Data : "";
         int gpuIdx = (StudioSetup.Active != null && StudioSetup.Active.Hardware != null) ? StudioSetup.Active.Hardware.GpuIndex : 0;
@@ -358,6 +361,21 @@ internal sealed partial class Desk
         if (B("onboardBrowseBtn") != null) B("onboardBrowseBtn").Click += delegate { BrowseOnboardingFolder(); };
         if (B("onboardRescanBtn") != null) B("onboardRescanBtn").Click += delegate { BackgroundQuickProbeTextAssets(); };
 
+        // Wire V3.2.0 beta2 feature guide overlay (Theme menu + Director top bar)
+        if (B("featureGuideBtn") != null) B("featureGuideBtn").Click += delegate { HideMenus(); ShowFeatureGuide(); };
+        if (B("guideCloseBtn") != null) B("guideCloseBtn").Click += delegate { CloseFeatureGuide(); };
+        if (B("guideOkBtn") != null) B("guideOkBtn").Click += delegate { CloseFeatureGuide(); };
+        if (B("guideOpenDirectorBtn") != null) B("guideOpenDirectorBtn").Click += delegate {
+            CloseFeatureGuide();
+            if (!DirectorOpen) OpenDirector(false);
+        };
+        if (featureGuideOverlay != null)
+        {
+            featureGuideOverlay.MouseDown += (s, e) => {
+                if (e.OriginalSource == s) { CloseFeatureGuide(); e.Handled = true; }
+            };
+        }
+
         // Load Director.xaml embedded resource cleanly (zero disk access)
         Stream xamlStream = Resource("Director.xaml");
         if (xamlStream != null && directorHost != null)
@@ -374,6 +392,19 @@ internal sealed partial class Desk
         // Key routing after Themes.cs (scrim) and before App.cs (Generate Ctrl+Enter)
         win.PreviewKeyDown += (s, e) => {
             if (e.Handled) return;
+            if (FeatureGuideOpen)
+            {
+                if (e.Key == Key.Escape)
+                {
+                    CloseFeatureGuide();
+                    e.Handled = true;
+                }
+                else if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
+                {
+                    e.Handled = true;
+                }
+                return;
+            }
             if (OnboardingOpen)
             {
                 if (e.Key == Key.Escape)
@@ -427,6 +458,26 @@ internal sealed partial class Desk
         onboardingOverlay.Visibility = Visibility.Visible;
         UpdateOnboardingScanUI();
         if (Animate) Reveal(onboardingOverlay);
+        SetAmbient();
+    }
+
+    void ShowFeatureGuide()
+    {
+        if (closing || featureGuideOverlay == null) return;
+        HideMenus();
+        if (At<Grid>("zoom").Visibility == Visibility.Visible) Expand(false);
+        var openDirBtn = B("guideOpenDirectorBtn");
+        if (openDirBtn != null) openDirBtn.Visibility = DirectorOpen ? Visibility.Collapsed : Visibility.Visible;
+        var scroll = At<ScrollViewer>("guideScroll");
+        if (scroll != null) scroll.ScrollToHome();
+        featureGuideOverlay.Visibility = Visibility.Visible;
+        if (Animate) Reveal(featureGuideOverlay);
+        SetAmbient();
+    }
+
+    void CloseFeatureGuide()
+    {
+        if (featureGuideOverlay != null) featureGuideOverlay.Visibility = Visibility.Collapsed;
         SetAmbient();
     }
 
@@ -632,6 +683,7 @@ internal sealed partial class Desk
     {
         // Header
         DB("dirBack").Click += delegate { CloseDirector(); };
+        if (DB("dirGuideBtn") != null) DB("dirGuideBtn").Click += delegate { ShowFeatureGuide(); };
         DB("dirUnloadBtn").Click += delegate { ManualUnloadLocalModel(); };
         DB("dirNewBtn").Click += delegate { NewDirectorSession(); };
         DB("dirAdvancedToggle").Click += delegate { ToggleDirectorAdvanced(); };
