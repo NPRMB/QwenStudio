@@ -5,7 +5,7 @@ param(
  [string]$Destination=(Join-Path $PSScriptRoot '..\dist')
 )
 $ErrorActionPreference='Stop'
-$version='3.1.4'
+$version='3.2.0'
 $stem="QwenStudio-$version"
 $src=(Resolve-Path -LiteralPath $PSScriptRoot).Path
 $work=Join-Path (Split-Path $src) ('build\release-'+[Guid]::NewGuid().ToString('N').Substring(0,8))
@@ -63,9 +63,12 @@ if($Target -in 'All','Source'){
     # Do not export runtime settings, build outputs or the maintainer's local paths.
     $stage=New-Item -ItemType Directory -Path (Join-Path $work 'src') -Force
     $files=@(Get-ChildItem -LiteralPath $src -File |Where-Object {$_.Extension -in '.cs','.md','.ps1','.xaml','.txt','.ico' -or $_.Name -in 'workflow.json','workflow-ui.json'})
-    $files+=@(Get-Item -LiteralPath (Join-Path $src '.gitignore') -Force)
+    foreach($dot in '.gitignore','.gitattributes'){
+        $dotPath=Join-Path $src $dot
+        if(Test-Path -LiteralPath $dotPath){$files+=@(Get-Item -LiteralPath $dotPath -Force)}
+    }
     $files=@($files|Sort-Object FullName -Unique)
-    foreach($filter in 'Support\wechat.png','Support\alipay.png','Support\links.json','installer\*.cs','installer\*.txt','installer\*.isl','installer\*.iss','installer\*.md','Scenes\*.png','docs\*.png','docs\*.svg','docs\*.gif','docs\*.md','docs\*.jpg','tools\7zr.exe','tools\wheels\*.whl','tests\*.cs','.github\workflows\*.yml','.github\ISSUE_TEMPLATE\*.yml'){
+    foreach($filter in 'DirectorPresets\*.txt','DirectorAssets\*.json','Support\wechat.png','Support\alipay.png','Support\links.json','installer\*.cs','installer\*.txt','installer\*.isl','installer\*.iss','installer\*.md','Scenes\*.png','docs\*.png','docs\*.svg','docs\*.gif','docs\*.md','docs\*.jpg','tools\7zr.exe','tools\wheels\*.whl','tests\*.cs','.github\workflows\*.yml','.github\ISSUE_TEMPLATE\*.yml'){
         $files+=@(Get-ChildItem -Path (Join-Path $src $filter) -File -ErrorAction SilentlyContinue)
     }
     foreach($f in $files){

@@ -18,9 +18,9 @@ using Map = System.Collections.Generic.Dictionary<string, object>;
 
 [assembly: AssemblyTitle("千问画室 · 无审查版")]
 [assembly: AssemblyProduct("千问画室 · 无审查版")]
-[assembly: AssemblyVersion("3.1.4.0")]
-[assembly: AssemblyFileVersion("3.1.4.0")]
-[assembly: AssemblyInformationalVersion("3.1.4")]
+[assembly: AssemblyVersion("3.2.0.0")]
+[assembly: AssemblyFileVersion("3.2.0.0")]
+[assembly: AssemblyInformationalVersion("3.2.0")]
 
 internal sealed partial class Desk : IDisposable
 {
@@ -169,6 +169,7 @@ internal sealed partial class Desk : IDisposable
         SetupEditing();
         SetupThemes();
         SetupProfessional();
+        SetupDirector();
         B("noticeBadge").Click+=delegate {ReviewNotice();};
         B("reviewNotice").Click+=delegate {ReviewNotice();};
         SetupOutage();
@@ -177,7 +178,7 @@ internal sealed partial class Desk : IDisposable
         B("supportButton").Click+=delegate {ShowSupport();};
         B("supportButton").MouseEnter+=delegate {Heartbeat(At<FrameworkElement>("supportHeart"),false);};
         B("manage").Click += delegate {
-            if(Busy) return;
+            if(Busy || TextWorking) return;
             if(MessageBox.Show(win,"进入向导会关闭当前后端并清空本次未保存的提示词和预览。已保存的图片会保留。继续吗？",
                 "环境管理", MessageBoxButton.OKCancel,MessageBoxImage.Question,MessageBoxResult.Cancel)==MessageBoxResult.OK) {
                 ConfigureAgain=true; win.Close();
@@ -196,13 +197,18 @@ internal sealed partial class Desk : IDisposable
         Box("prompt").TextChanged += delegate {
             L("count").Text = Box("prompt").Text.Length + " 字";
             L("hint").Visibility = Box("prompt").Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (!applyingProgrammaticPrompt)
+            {
+                promptRevision++;
+                OnMainPromptMutated();
+            }
         };
         Box("seed").TextChanged += delegate { Changed(); };
         At<Border>("track").SizeChanged += delegate { Fill(fraction); };
         B("generate").Click += delegate { Generate(); };
         B("cancel").Click += delegate { CancelJob(); };
         win.PreviewKeyDown += (s,e) => {
-            if (!e.Handled && e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
+            if (!e.Handled && !DirectorOpen && e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
             {
                 e.Handled = true;
                 Generate();
@@ -217,6 +223,7 @@ internal sealed partial class Desk : IDisposable
         saveTimer.Tick += delegate { Save(); };
         win.Loaded += delegate {
             ReleaseReferences(false);
+            EnsureDirectorLoaded();
             Boot();
             timer.Start();
         };
@@ -231,8 +238,14 @@ internal sealed partial class Desk : IDisposable
                 "千问画室", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
                 != MessageBoxResult.Yes) { e.Cancel = true; return; }
         }
+        else if (!ConfirmCloseWithDirector())
+        {
+            e.Cancel = true;
+            return;
+        }
         closing = true;
         timer.Stop();
+        CloseDirectorForExit();
         Save();
     }
 
@@ -241,6 +254,7 @@ internal sealed partial class Desk : IDisposable
         closing = true;
         timer.Stop();
         saveTimer.Stop();
+        DisposeDirector();
         if (live != null) live.Dispose();
         backend.Dispose();
         ReleaseReferences(true);

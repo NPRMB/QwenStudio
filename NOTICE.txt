@@ -1,4 +1,4 @@
-﻿千问画室 / QwenDesk 3.1.4 — 组件与许可
+﻿千问画室 / QwenDesk 3.2.0 — 组件与许可
 
 本项目是独立开发的非官方桌面程序，与模型和推理引擎的发布者无隶属关系。
 画室自身代码的 MIT 授权不授予任何模型权重或第三方组件的权利。
@@ -31,6 +31,18 @@ LICENSE.txt 仅适用于 QwenDesk 启动器原创代码及其自有附带文件�
   时须遵守相应协议，包括协议副本、修改说明和署名要求。以下仅为授权条款链接：
   https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/raw/main/LICENSE
   Qwen is licensed under the Qwen RESEARCH LICENSE AGREEMENT, Copyright (c) 2026 Hangzhou Tongyi Laboratory Technology Co., Ltd. All Rights Reserved.
+
+  AI 视觉导演可选本地文字引擎组件（用户按需自行获取或复用，发行包不包含）：
+  llama.cpp (b13810 Windows CUDA / Vulkan / CPU 预编译包)，MIT License
+  https://github.com/ggml-org/llama.cpp/releases/tag/b13810
+  Copyright (c) 2023-2026 The ggml authors
+  Qwen4 文字模型权重（仅通过外部链接下载或复用本机已有目录，发行包不包含）：
+  AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+  https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+  基于 Qwen 系列上游模型权重，适用 Apache-2.0 及对应 Qwen 上游许可条款；使用与再分发前请以模型仓库主页所载最新许可文件为准。
+  若用户选择配置在线 OpenAI 兼容 API，所调用的第三方接口与云端模型受各自服务商的使用条款与隐私政策约束。
+
+  画室内嵌的 11 份视觉导演规则预设文本（DirectorPresets\*.txt）与源码资产清单（DirectorAssets\*.json）属画室原创附带文件，随画室代码适用 MIT 许可，不包含任何模型权重。
 
 
 gguf-0.19.0-py3-none-any.whl

@@ -13,8 +13,8 @@ internal sealed partial class Desk
     readonly DispatcherTimer copiedTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(1350)};
     readonly Random decorative=new Random(847);
     bool Animate {get {return visualReady && motion>0 && SystemParameters.ClientAreaAnimation && !closing && win.WindowState!=WindowState.Minimized;}}
-    bool WorkActive { get {return sending || job!=null || queue>0;} }
-    bool CanDrift {get{return Animate && motion==2 && !WorkActive && win.IsActive && !failed &&
+    bool WorkActive { get {return sending || job!=null || queue>0 || TextWorking;} }
+    bool CanDrift {get{return Animate && motion==2 && !WorkActive && !DirectorOpen && win.IsActive && !failed &&
         At<Grid>("zoom").Visibility!=Visibility.Visible && At<Grid>("scrim").Visibility!=Visibility.Visible;}}
     static void Tween(IAnimatable target,DependencyProperty dp,double from,double to,int ms)
     {
@@ -148,6 +148,7 @@ internal sealed partial class Desk
             System.Windows.Automation.AutomationProperties.SetItemStatus(b,i==level?"已选择":"");
         }
         PositionThumb(level*StepWidth,Animate && !dragging);
+        RefreshDirectorMotion();
         if (save && previous!=level) Changed();
         SetAmbient();
         if(previous!=level && visualReady)

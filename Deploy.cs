@@ -56,12 +56,27 @@ internal static partial class Deploy
         var entries=Directory.GetFileSystemEntries(folder);
         if(entries.Length==0)return;
         if(entries.Any(Link))throw new IOException(name+" 包含重定向路径，请选择普通目录。");
-        bool runtimeOnly=name=="Studio" && IsManaged(p.Engine) &&
-            entries.All(f=>Directory.Exists(f)&&Path.GetFileName(f)=="runtime");
-        if(runtimeOnly){
-            var runtime=Path.Combine(folder,"runtime");
-            runtimeOnly=Directory.GetFileSystemEntries(runtime).All(x=>!Link(x)&&new[]{
-                "ComfyUI.log","ComfyUI.log.1","sessions","temp","references.list"}.Contains(Path.GetFileName(x)));
+        bool preSetupStudio=false;
+        if(name=="Studio"){
+            bool allAllowed=true;
+            bool hasRuntime=false;
+            foreach(string entry in entries){
+                string leaf=Path.GetFileName(entry);
+                if(leaf=="Studio.notice"){
+                    if(!PlainFile(entry)||new FileInfo(entry).Length>=128){allAllowed=false;break;}
+                }else if(leaf=="runtime"&&Directory.Exists(entry)&&IsManaged(p.Engine)){
+                    hasRuntime=true;
+                }else{
+                    allAllowed=false;break;
+                }
+            }
+            if(allAllowed&&hasRuntime){
+                var runtime=Path.Combine(folder,"runtime");
+                allAllowed=Directory.GetFileSystemEntries(runtime).All(x=>!Link(x)&&new[]{
+                    "ComfyUI.log","ComfyUI.log.1","sessions","temp","references.list",
+                    "llama-server.log","llama-server.log.1","llm-sessions"}.Contains(Path.GetFileName(x)));
+            }
+            preSetupStudio=allAllowed;
         }
         bool known=Marked(Path.Combine(folder,DataOwner),Owner) ||
             (name=="Studio"&&Marked(Path.Combine(folder,".studio-v3"),"QwenStudio 3"));
@@ -70,14 +85,29 @@ internal static partial class Deploy
         if(name=="Config" && IsManaged(p.Engine) &&
             Marked(Path.Combine(p.Home,@"Studio\.studio-v3"),"QwenStudio 3") &&
             PlainFile(Path.Combine(folder,"recommended.json")) &&
-            entries.All(x=>new[]{"hardware.json","models.json","environment.json","recommended.json"}.Contains(Path.GetFileName(x))))known=true;
-        if(!known&&!runtimeOnly)throw new IOException(name+" 已有其他内容，无法确认属于画室。请选择独立空目录。");
+            entries.All(x=>new[]{"hardware.json","models.json","environment.json","recommended.json",
+                "settings.json","director.json","director.secret","DirectorPresets"}.Contains(Path.GetFileName(x))))known=true;
+        if(!known&&!preSetupStudio)throw new IOException(name+" 已有其他内容，无法确认属于画室。请选择独立空目录。");
         if(name=="Studio"){
-            foreach(string rel in new[]{@"tools\wheels","Scenes",@"runtime\sessions",@"runtime\temp"}){
+            foreach(string rel in new[]{@"tools\wheels","Scenes",@"runtime\sessions",@"runtime\temp",@"runtime\llm-sessions"}){
                 string sub=Path.Combine(folder,rel);
                 NoLinks(sub);
                 if(Directory.Exists(sub)&&Directory.EnumerateFileSystemEntries(sub).Any(Link))
                     throw new IOException("画室数据目录内包含链接："+sub);
+            }
+        }
+        if(name=="Config"){
+            string presets=Path.Combine(folder,"DirectorPresets");
+            NoLinks(presets);
+            if(Directory.Exists(presets)&&Directory.EnumerateFileSystemEntries(presets).Any(Link))
+                throw new IOException("画室预设目录内包含链接："+presets);
+        }
+        if(name=="TextEngine"){
+            foreach(string rel in new[]{"runtime",@"runtime\cuda",@"runtime\vulkan",@"runtime\cpu"}){
+                string sub=Path.Combine(folder,rel);
+                NoLinks(sub);
+                if(Directory.Exists(sub)&&Directory.EnumerateFileSystemEntries(sub).Any(Link))
+                    throw new IOException("文字助手运行目录内包含链接："+sub);
             }
         }
     }
@@ -117,7 +147,7 @@ internal static partial class Deploy
             if(home.Length<4||home[1]!=':'||home[2]!='\\'||File.Exists(home))return "请选择本机磁盘下独立的文件夹。";
             if(home.Length>108)return "路径过长，建议选择较短的目录，如 D:\\QwenStudio。";
             NoLinks(p.Engine);
-            CheckPrivate(p,"Studio");CheckPrivate(p,"Config");
+            CheckPrivate(p,"Studio");CheckPrivate(p,"Config");CheckPrivate(p,"TextEngine");
             string source=Existing(p);
             if(source!=null && (Same(home,source)||Inside(home,source)||Same(p.Engine,source)||Inside(source,p.Engine)))
                 return "请为副本选择不同于原环境的独立目录。";

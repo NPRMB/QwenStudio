@@ -1,31 +1,41 @@
 name: 问题反馈 / Bug Report
-description: 反馈安装、环境识别、断线重连或生图异常（请先遮盖个人路径与隐私提示词）
+description: 反馈安装、环境识别、AI 视觉导演、断线重连或生图异常（请先遮盖个人路径、API Key 与隐私提示词）
 title: "[Bug] "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        提交前请删除或遮盖日志与截图中的 **Windows 用户名、私人目录路径、个人提示词与私人图片**。
+        提交前请删除或遮盖日志与截图中的 **Windows 用户名、私人目录路径、API Key / 接口地址、个人提示词与私人图片**。
   - type: dropdown
     id: edition
     attributes:
       label: 使用版本与形态
       options:
-        - V3.1.4 安装版 (Setup.exe)
-        - V3.1.4 免安装版 (Windows-x64.zip)
-        - V3.1.3 或更早版本
+        - V3.2.0 安装版 (Setup.exe)
+        - V3.2.0 免安装版 (Windows-x64.zip)
+        - V3.1.4 或更早版本
         - 自行编译源码
     validations:
       required: true
   - type: dropdown
     id: deploy_mode
     attributes:
-      label: 环境模式
+      label: 生图环境模式
       options:
         - 优先直接复用（复用本机已有 ComfyUI）
         - 独立部署（画室私有 Engine）
         - 尚未通过首次环境向导 / 安装阶段报错
+    validations:
+      required: true
+  - type: dropdown
+    id: director_mode
+    attributes:
+      label: AI 视觉导演使用情况
+      options:
+        - 未使用 / 仅生图
+        - 本地 Qwen4 (llama-server b13810)
+        - 在线 OpenAI 兼容 API
     validations:
       required: true
   - type: input
@@ -40,6 +50,6 @@ body:
     id: steps
     attributes:
       label: 复现步骤与实际表现
-      description: 说明操作步骤、界面提示文字，以及 Studio\runtime\ComfyUI.log 末尾的关键报错（注意脱敏）
+      description: 说明操作步骤、界面提示文字，以及 Studio\runtime\ComfyUI.log 或 llama-server.log 末尾的关键报错（注意脱敏）
     validations:
       required: true

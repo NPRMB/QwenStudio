@@ -25,7 +25,7 @@ internal sealed partial class Desk
     }
     bool BrowseResult(int offset)
     {
-        if(sending || job!=null || ProOpen || showingOriginal || At<Grid>("scrim").Visibility==Visibility.Visible)return false;
+        if(sending || job!=null || ProOpen || DirectorOpen || showingOriginal || At<Grid>("scrim").Visibility==Visibility.Visible)return false;
         int next=selectedPage[Mode]+offset;
         if(next<0 || next>=pages[Mode].Count)return false;
         try

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
@@ -20,10 +21,32 @@ internal sealed partial class Desk
     };
     readonly Stopwatch elapsed = new Stopwatch(), startup = new Stopwatch();
     LiveProgress live;
-    bool online, owned, waiting, polling, sending, cancelling, failed, launched;
+    bool online, owned, waiting, polling, sending, cancelling, failed, launched, imageHandoffPending;
+    CancellationTokenSource handoffCts;
     int queue, idlePolls, pollDelay, faults;
     string job, pendingJob, stage;
     long actualSeed;
+
+    bool ImageBusyForCoordinator { get { return sending || job != null || queue > 0 || cancelling || confirming; } }
+    bool IsComfyOwnedAndIdle { get { return online && owned && backend.OwnsListener && !ImageBusyForCoordinator; } }
+
+    async Task TryFreeComfyVramAsync(CancellationToken token)
+    {
+        if (!IsComfyOwnedAndIdle) return;
+        try
+        {
+            using (var linked = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                linked.CancelAfter(TimeSpan.FromSeconds(3));
+                using (var data = new StringContent("{\"unload_models\":true,\"free_memory\":true}", Encoding.UTF8, "application/json"))
+                using (var r = await http.PostAsync("free", data, linked.Token).ConfigureAwait(false))
+                {
+                    // Best-effort VRAM release on owned ComfyUI only; never kills ComfyUI.
+                }
+            }
+        }
+        catch (Exception ex) { System.Diagnostics.Trace.WriteLine("TryFreeComfyVram: " + ex.Message); }
+    }
 
     static Map M(object x) { return (Map)x; }
     static Map Inputs(Map graph, string id) { return M(M(graph[id])["inputs"]); }
@@ -96,21 +119,23 @@ internal sealed partial class Desk
         B("retry").Visibility = failed ? Visibility.Visible : Visibility.Collapsed;
         B("logs").Visibility = failed && File.Exists(log) ? Visibility.Visible : Visibility.Collapsed;
         UpdatePager();
-        B("advanced").IsEnabled=B("changeCustom").IsEnabled=!active;
-        B("generate").IsEnabled = online && !active && !closing && !loadingRefs;
-        B("generate").Content = sending ? "正在提交…" : job != null ? (cancelling ? "正在取消…" : (Animate ? "生成中…" : "生成中   " + Clock(elapsed.Elapsed)))
+        B("advanced").IsEnabled=B("changeCustom").IsEnabled=!active && !imageHandoffPending;
+        B("manage").IsEnabled=!active && !imageHandoffPending && !TextWorking;
+        B("generate").IsEnabled = online && !active && !imageHandoffPending && !closing && !loadingRefs;
+        B("generate").Content = imageHandoffPending ? "释放显存…" : sending ? "正在提交…" : job != null ? (cancelling ? "正在取消…" : (Animate ? "生成中…" : "生成中   " + Clock(elapsed.Elapsed)))
             : waiting ? "正在启动…" : loadingRefs ? "正在读取图片…" : editing ? "开始编辑" : "生成图片";
-        At<System.Windows.Controls.StackPanel>("modes").IsEnabled = !active && At<System.Windows.Controls.Grid>("zoom").Visibility != Visibility.Visible;
-        At<System.Windows.Controls.StackPanel>("refs").IsEnabled = !active && !loadingRefs;
-        B("again").IsEnabled = !active;
-        At<System.Windows.Controls.CheckBox>("follow").IsEnabled = !active;
-        At<System.Windows.Controls.Panel>("resolutions").IsEnabled = !active;
-        At<System.Windows.Controls.Panel>("sizes").IsEnabled = !active;
+        At<System.Windows.Controls.StackPanel>("modes").IsEnabled = !active && !imageHandoffPending && !DirectorOpen && At<System.Windows.Controls.Grid>("zoom").Visibility != Visibility.Visible;
+        At<System.Windows.Controls.StackPanel>("refs").IsEnabled = !active && !imageHandoffPending && !loadingRefs;
+        B("again").IsEnabled = !active && !imageHandoffPending;
+        At<System.Windows.Controls.CheckBox>("follow").IsEnabled = !active && !imageHandoffPending;
+        At<System.Windows.Controls.Panel>("resolutions").IsEnabled = !active && !imageHandoffPending;
+        At<System.Windows.Controls.Panel>("sizes").IsEnabled = !active && !imageHandoffPending;
         if(tune.Copies>1 && active) B("generate").Content=Convert.ToString(B("generate").Content)+"   "+(ordinal+1)+"/"+tune.Copies;
         B("cancel").Visibility = job != null ? Visibility.Visible : Visibility.Collapsed;
         B("cancel").IsEnabled = !cancelling;
         ShowOutage();
         UpdateTaskbar();
+        RefreshDirectorImageStatus();
         L("time").Text = waiting ? "启动  " + Clock(startup.Elapsed)
             : active ? "种子  " + actualSeed : elapsed.ElapsedMilliseconds > 0 ? "耗时  " + Clock(elapsed.Elapsed)
             : SamplingLabel();
@@ -243,7 +268,7 @@ internal sealed partial class Desk
 
     async void Generate()
     {
-        if (ProOpen || !B("generate").IsEnabled || Busy || closing) return;
+        if (ProOpen || !B("generate").IsEnabled || Busy || imageHandoffPending || closing) return;
         if (!backend.OwnsListener) { Say("本地引擎已经退出，请重试"); return; }
         if (editing && refs[0]==null) { Say("请先添加原图，可拖入文件或按 Ctrl + V"); return; }
         string text = Box("prompt").Text.Trim();
@@ -252,36 +277,87 @@ internal sealed partial class Desk
         if (!long.TryParse(Box("seed").Text, out actualSeed) || actualSeed < 0 || actualSeed > 9007199254740991L)
         { Say("种子请输入 0 到 9007199254740991 的整数"); return; }
         if(actualSeed>9007199254740991L-(tune.Copies-1)){Say("起始种子过大，请为后续图片预留种子值");return;}
-        firstSeed=actualSeed;ordinal=0;runText=text;
-        Save();
-        sending = true;
-        pendingJob = "";
-        cancelling = false;
-        idlePolls = 0;
-        int run = ++runSerial;
-        confirming = cancelPending = taskError = false;
-        elapsed.Restart();
-        stage = "等待执行…";
-        Fill(0);
-        Say("正在提交本机任务…");
+
+        bool cancelText = false;
+        if (LocalTextBusy)
+        {
+            int decision = PromptImageHandoffChoice();
+            if (decision == 2) return;
+            cancelText = decision == 1;
+        }
+        if (ProOpen || Busy || imageHandoffPending || closing) return;
+
+        imageHandoffPending = true;
+        bool acquiredGpu = false, handedOffToRun = false;
+        var cts = new CancellationTokenSource();
+        handoffCts = cts;
         Refresh();
         try
         {
-            string[] names = null;
-            if (editing)
+            if (coordinator != null)
             {
-                Say("正在本机准备参考图…");
-                Picture[] pictures = refs[1]==null ? new[]{refs[0]} : new[]{refs[0],refs[1]};
-                names = await Task.Run(() => Array.ConvertAll(pictures,StageReference));
-                if (run != runSerial) return;
-                if (closing) return;
+                var owner = coordinator.OwnerState;
+                if (owner == GpuOwnerState.TextWarm || owner == GpuOwnerState.TextLoading || owner == GpuOwnerState.TextGenerating || owner == GpuOwnerState.HandingOffToText)
+                    Say(cancelText ? "正在停止本地文字助手并释放显存…" : "正在等待本地文字助手完成并释放显存…");
+                acquiredGpu = await coordinator.AcquireForImageAsync(cancelText, cts.Token);
+                if (!acquiredGpu) { if (!closing) Say("已取消生图"); return; }
             }
-            runImages=names;
-            await SubmitPicture();
+            if (closing || !backend.OwnsListener) { if (!closing) Say("本地引擎已经退出，请重试"); return; }
+            if (editing && refs[0] == null) { Say("请先添加原图，可拖入文件或按 Ctrl + V"); return; }
+            text = Box("prompt").Text.Trim();
+            if (text.Length == 0) { Say(editing ? "请先填写修改要求" : "请先填写画面描述"); Box("prompt").Focus(); return; }
+            if (!long.TryParse(Box("seed").Text, out actualSeed) || actualSeed < 0 || actualSeed > 9007199254740991L)
+            { Say("种子请输入 0 到 9007199254740991 的整数"); return; }
+            if (actualSeed > 9007199254740991L - (tune.Copies - 1)) { Say("起始种子过大，请为后续图片预留种子值"); return; }
+
+            firstSeed=actualSeed;ordinal=0;runText=text;
+            Save();
+            sending = true;
+            pendingJob = "";
+            cancelling = false;
+            idlePolls = 0;
+            int run = ++runSerial;
+            confirming = cancelPending = taskError = false;
+            handedOffToRun = true;
+            elapsed.Restart();
+            stage = "等待执行…";
+            Fill(0);
+            Say("正在提交本机任务…");
+            Refresh();
+            try
+            {
+                string[] names = null;
+                if (editing)
+                {
+                    Say("正在本机准备参考图…");
+                    Picture[] pictures = refs[1]==null ? new[]{refs[0]} : new[]{refs[0],refs[1]};
+                    names = await Task.Run(() => Array.ConvertAll(pictures,StageReference));
+                    if (run != runSerial) return;
+                    if (closing) return;
+                }
+                runImages=names;
+                await SubmitPicture();
+            }
+            catch (OperationCanceledException) { if (run == runSerial) Finish("提交已中止，请重试", false); }
+            catch (Exception ex) { if (run == runSerial) Finish("提交失败  ·  " + ex.Message, false); }
+            finally { if (run == runSerial) sending = false; if (!closing) Refresh(); }
         }
-        catch (OperationCanceledException) { if (run == runSerial) Finish("提交已中止，请重试", false); }
-        catch (Exception ex) { if (run == runSerial) Finish("提交失败  ·  " + ex.Message, false); }
-        finally { if (run == runSerial) sending = false; if (!closing) Refresh(); }
+        catch (OperationCanceledException)
+        {
+            if (!closing) Say("已取消生图");
+        }
+        catch (Exception ex)
+        {
+            if (!closing) Say("显存切换失败  ·  " + ex.Message);
+        }
+        finally
+        {
+            imageHandoffPending = false;
+            if (handoffCts == cts) handoffCts = null;
+            cts.Dispose();
+            if (acquiredGpu && !handedOffToRun && coordinator != null) coordinator.ReleaseImage();
+            if (!closing) Refresh();
+        }
     }
 
     void Progress(string id, string node, int step, int max)
@@ -378,6 +454,7 @@ internal sealed partial class Desk
         confirming=cancelPending=false;
         EndOutage();
         elapsed.Stop();
+        if (coordinator != null) coordinator.ReleaseImage();
         Say(message);
         Fill(ok ? 1 : 0);
     }

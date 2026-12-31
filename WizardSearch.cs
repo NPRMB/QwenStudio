@@ -145,6 +145,7 @@ internal static partial class Wizard
                 stopped=discovery.Stopped;
                 skipped=discovery.Skipped;
                 ShowItems();
+                RefreshDirectorQuickProbeIfIdle();
             }catch(OperationCanceledException){
                 L("need").Text="已停止检测";
                 Footer("点击「重新检测」继续。");

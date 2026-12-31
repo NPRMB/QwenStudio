@@ -1,6 +1,6 @@
-﻿#define Ver "3.1.4"
+﻿#define Ver "3.2.0"
 #ifndef Payload
-  #define Payload "..\..\build\QwenStudio-3.1.4-Windows-x64"
+  #define Payload "..\..\build\QwenStudio-3.2.0-Windows-x64"
 #endif
 #ifndef Support
   #define Support "..\..\build\support"
@@ -53,14 +53,14 @@ Name: "zhcn"; MessagesFile: "compiler:Default.isl,ChineseSimplified.isl"
 
 [Messages]
 WelcomeLabel1=欢迎安装千问画室
-WelcomeLabel2=本地生图与图片编辑   ·   V{#Ver}  无审查版%n%n安装程序将为当前 Windows 用户安装画室，并保留已有的配置和作品。请先退出旧版画室。%n%n第一次使用时，请阅读并确认使用须知。仅限年满 18 周岁的用户。%n%n安装包不含模型或 ComfyUI。打开画室后将优先查找可复用的环境，只需下载缺少的文件。
+WelcomeLabel2=本地生图、图片编辑与可选 AI 视觉导演   ·   V{#Ver}  无审查版%n%n安装程序将为当前 Windows 用户安装画室，并保留已有的配置、自定义导演预设和作品。请先退出旧版画室。%n%n第一次使用时，请阅读并确认使用须知。仅限年满 18 周岁的用户。%n%n安装包不含模型、llama.cpp 或 ComfyUI。打开画室后将优先查找可复用的环境，只需下载缺少的文件。
 SelectDirDesc=选择画室程序和数据的存放位置。
 SelectDirLabel3=建议使用空间充足的非系统 SSD。可选择以前的千问画室数据目录来升级。请勿选原有 ComfyUI 文件夹。下方所需空间仅计算程序，全新配置建议另留 35 GB。
 SelectTasksLabel2=选择常用的启动方式。后续可从 Windows 设置中卸载画室。
 ReadyLabel1=千问画室已准备好安装。
 FinishedHeadingLabel=千问画室已安装
-FinishedLabel=点击“完成”启动画室。初次使用时会检测显卡与本机文件，已保存的兼容配置可直接使用。
-ConfirmUninstall=确定卸载千问画室？%n%n接下来可以单独选择需要清理的数据。默认保留模型、作品和个人设置。外部 ComfyUI 不会被删除。
+FinishedLabel=点击“完成”启动画室。初次使用时会检测显卡与本机文件，已保存的兼容配置可直接使用；AI 视觉导演可按需启用，不配置也不影响生图。
+ConfirmUninstall=确定卸载千问画室？%n%n接下来可以单独选择需要清理的数据。默认保留模型、作品、自定义导演预设和个人设置。外部 ComfyUI 与外部文字模型不会被删除。
 
 [Tasks]
 Name: "desktop"; Description: "创建桌面快捷方式"; GroupDescription: "快捷方式"

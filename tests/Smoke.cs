@@ -87,6 +87,7 @@ internal static partial class Smoke
                 DriverAndQueueTests();
                 Simulate(false); Simulate(true);
                 DiscoveryTests(); ImportSmoke();
+                DirectorTests.RunAll();
                 return 0;
             }
             if(args[0]=="--discover" || args[0]=="--discover-modern"){

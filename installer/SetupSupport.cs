@@ -35,6 +35,7 @@ internal static class SetupSupport
     {
         return Mark(Path.Combine(home,"Studio"),".studio-v3","QwenStudio 3") ||
             Owned(Path.Combine(home,"Config")) || Owned(Path.Combine(home,"Workspace")) ||
+            Owned(Path.Combine(home,"TextEngine")) ||
             Deploy.IsManaged(Path.Combine(home,"Engine"));
     }
     static string Suggest()
@@ -71,7 +72,7 @@ internal static class SetupSupport
             if(!LocalDisks.Ordinary(home))throw new IOException("请勿使用链接目录。");
             if(Directory.EnumerateFileSystemEntries(home).Any()&&!Existing(home))
                 throw new IOException("请选择空目录或已有千问画室数据目录。请勿覆盖 ComfyUI、模型目录或免安装压缩包的解压目录。");
-            foreach(var name in new[]{"Maintenance","Workspace"}){
+            foreach(var name in new[]{"Maintenance","Workspace","TextEngine"}){
                 var path=Path.Combine(home,name);
                 if(!Directory.Exists(path))continue;
                 if(!LocalDisks.Ordinary(path))throw new IOException("目录包含链接，请换一个安装位置。");
@@ -81,6 +82,9 @@ internal static class SetupSupport
                 if(name=="Maintenance"&&Directory.GetFileSystemEntries(path).Any(f=>!LocalDisks.Ordinary(f)))
                     throw new IOException("维护目录存在重定向文件。");
             }
+            var presets=Path.Combine(home,@"Config\DirectorPresets");
+            if(Directory.Exists(presets)&&(!LocalDisks.Ordinary(presets)||Directory.GetFileSystemEntries(presets).Any(f=>!LocalDisks.Ordinary(f))))
+                throw new IOException("预设目录存在重定向文件。");
             var studio=Path.Combine(home,"Studio");
             if(Directory.Exists(studio)){
                 foreach(string rel in new[]{"Scenes","tools",@"tools\wheels"}){
@@ -134,28 +138,30 @@ internal static class SetupSupport
     static void RemoveOptions(string home)
     {
         var win=new Window{Title="千问画室  ·  卸载选项",Background=Brush("#111C2A"),Width=Math.Min(562,SystemParameters.WorkArea.Width),
-            Height=Math.Min(518,SystemParameters.WorkArea.Height),WindowStartupLocation=WindowStartupLocation.CenterScreen,FontFamily=new FontFamily("Microsoft YaHei UI")};
+            Height=Math.Min(564,SystemParameters.WorkArea.Height),WindowStartupLocation=WindowStartupLocation.CenterScreen,FontFamily=new FontFamily("Microsoft YaHei UI")};
         var panel=new StackPanel{Margin=new Thickness(26)};
         win.Content=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         panel.Children.Add(Text("选择要一起清理的数据",23,"#86E8CA"));
-        panel.Children.Add(Text("应用程序将被卸载。关闭此窗口会保留全部数据。外部 ComfyUI 和原始下载文件始终保留。",13,"#D2DFED"));
+        panel.Children.Add(Text("应用程序将被卸载。关闭此窗口会保留全部数据。外部 ComfyUI、外部文字模型目录和原始下载文件始终保留。",13,"#D2DFED"));
         panel.Children.Add(Text(home,12,"#9BB1C9"));
         string engine=Path.Combine(home,"Engine"),studio=Path.Combine(home,"Studio"),config=Path.Combine(home,"Config");
         string workspace=Path.Combine(home,"Workspace"),cu=Path.Combine(engine,"ComfyUI");
-        bool managed=Deploy.IsManaged(engine),shared=Owned(workspace);
+        string textEngineDir=Path.Combine(home,"TextEngine");
+        bool managed=Deploy.IsManaged(engine),shared=Owned(workspace),textOwned=Owned(textEngineDir);
         var logs=Option(panel,"运行日志、扫描索引和已结束的临时会话",true,true);
-        var prefs=Option(panel,"本机推荐、个人设置和声明确认记录",false,true);
+        var prefs=Option(panel,"本机推荐、个人设置（含导演配置与密钥）和声明确认记录（保留自定义预设）",false,true);
         var core=Option(panel,"独立环境中的 Python 和 ComfyUI 核心组件",false,managed);
         var weights=Option(panel,"独立环境中与发行清单一致的模型",false,managed);
+        var textEngine=Option(panel,"画室自管目录中的 AI 视觉导演运行组件（TextEngine，不动外部模型）",false,textOwned);
         var pictures=Option(panel,"画室输出目录中的 qwen21 系列 PNG 成图",false,managed||shared);
-        panel.Children.Add(Text("附加清理使用 Windows 回收站。请先备份重要图片。无法确认归属的文件、用户目录、参考图和历史备份不会清理。",12,"#F6D794"));
+        panel.Children.Add(Text("附加清理使用 Windows 回收站。请先备份重要图片。无法确认归属的文件、自定义导演预设、外部文字模型目录、参考图和历史备份不会清理。",12,"#F6D794"));
         var row=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
         var skip=new Button{Content="保留所有数据",Padding=new Thickness(12,8,12,8),IsCancel=true};
         var ok=new Button{Content="按选择清理",Padding=new Thickness(17,8,17,8),Background=Brush("#86E8CA"),Margin=new Thickness(12,0,0,0)};
         row.Children.Add(skip);row.Children.Add(ok);panel.Children.Add(row);
         ok.Click+=delegate{
-            if(new[]{prefs,core,weights,pictures}.Any(c=>c.IsChecked==true)){
-                string selected=String.Join("\n",new[]{prefs,core,weights,pictures}.Where(c=>c.IsChecked==true).Select(c=>"• "+c.Content));
+            if(new[]{prefs,core,weights,textEngine,pictures}.Any(c=>c.IsChecked==true)){
+                string selected=String.Join("\n",new[]{prefs,core,weights,textEngine,pictures}.Where(c=>c.IsChecked==true).Select(c=>"• "+c.Content));
                 if(MessageBox.Show(win,"将清理以下内容，请确认已有备份。\n"+home+"\n\n"+selected,"再次确认",
                     MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
             }
@@ -164,17 +170,25 @@ internal static class SetupSupport
         if(win.ShowDialog()!=true)return;
         var paths=new List<string>();
         if(logs.IsChecked==true){
-            foreach(string name in new[]{@"runtime\ComfyUI.log",@"runtime\ComfyUI.log.1","Studio.resources.json","startup-error.log"})
+            foreach(string name in new[]{@"runtime\ComfyUI.log",@"runtime\ComfyUI.log.1",@"runtime\llama-server.log",@"runtime\llama-server.log.1","Studio.resources.json","startup-error.log"})
                 paths.Add(Path.Combine(studio,name));
             string sessions=Path.Combine(studio,@"runtime\sessions");
             if(LocalDisks.Ordinary(sessions))foreach(var dir in Directory.GetDirectories(sessions)){
                 var id=Path.GetFileName(dir);
                 if(Regex.IsMatch(id,"^[a-f0-9]{32}$")&&Mark(dir,".qwendesk-owner","QwenDesk temporary session v1 "+id))paths.Add(dir);
             }
+            string llmSessions=Path.Combine(studio,@"runtime\llm-sessions");
+            if(LocalDisks.Ordinary(llmSessions))foreach(var dir in Directory.GetDirectories(llmSessions)){
+                var id=Path.GetFileName(dir);
+                if(Regex.IsMatch(id,"^[a-f0-9]{32}$")&&Mark(dir,".qwenllm-owner","QwenDesk llm session v1 "+id))paths.Add(dir);
+            }
         }
         if(prefs.IsChecked==true){
             paths.Add(Path.Combine(studio,"Studio.notice"));
-            if(Owned(config))foreach(var f in new[]{"settings","recommended","models","environment","hardware"})paths.Add(Path.Combine(config,f+".json"));
+            if(Owned(config)){
+                foreach(var f in new[]{"settings.json","recommended.json","models.json","environment.json","hardware.json","director.json","director.secret"})
+                    paths.Add(Path.Combine(config,f));
+            }
         }
         if(managed&&core.IsChecked==true){
             paths.Add(Path.Combine(engine,"python_embeded"));
@@ -189,6 +203,9 @@ internal static class SetupSupport
                 using(var h=SHA256.Create())using(var f=File.OpenRead(file))
                     if(String.Equals(BitConverter.ToString(h.ComputeHash(f)).Replace("-",""),a.Sha256,StringComparison.OrdinalIgnoreCase))paths.Add(file);
             }
+        }
+        if(textOwned&&textEngine.IsChecked==true){
+            paths.Add(textEngineDir);
         }
         if(pictures.IsChecked==true){
             foreach(var root in new[]{managed?cu:null,shared?workspace:null}){

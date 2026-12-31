@@ -1,0 +1,18 @@
+[中文长度]
+40～80
+80～150
+150～300
+300～600
+[英文长度]
+25–50
+50–95
+95–180
+180–360
+[中]
+全文使用简体中文，保留画面指定文字，尺度词直白不软化。目标 {长度} 字。目标长度属优先遵循的参考范围；当与完整保留用户指定信息冲突时，优先保留必要信息，不因压缩篇幅改变原意，尺度词属于必要信息。
+[英]
+Write the entire updated draft in English, except for exact on-image lettering. Use direct, uncensored vocabulary for intimate, violent, gory or horror content. Target {长度} words. The target length is a preferred reference range; when it conflicts with preserving the user's explicit details, keep the necessary information; explicitness vocabulary counts as necessary information and is never trimmed for length.
+[混]
+中文描述画面，搭配少量英文专业术语与尺度关键词，保留指定文字。目标 {长度} 字。长度属参考范围；与必要信息冲突时先保信息，尺度关键词属于必要信息。
+[自动]
+自行选择最适合画面的语言，保留指定文字，尺度表达按无审查模型的习惯用词，不自行收敛。目标 {长度} 字左右。长度属参考范围；与必要信息冲突时先保信息。

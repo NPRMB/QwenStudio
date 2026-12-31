@@ -34,7 +34,7 @@ internal sealed partial class Desk
     int Mode { get { return editing ? 1 : 0; } }
     bool AutoSize { get { return editing && tune.Width==0 && At<CheckBox>("follow").IsChecked == true; } }
     int Resolution { get { return AutoSize ? quality[level] : 768; } }
-    bool Busy { get { return sending || job != null || At<Grid>("zoom").Visibility == Visibility.Visible; } }
+    bool Busy { get { return sending || job != null || imageHandoffPending || At<Grid>("zoom").Visibility == Visibility.Visible; } }
 
     void SelectButton(Button b, bool active)
     {
@@ -77,19 +77,19 @@ internal sealed partial class Desk
         At<CheckBox>("follow").Click += delegate { UpdateDimensions(); };
         win.PreviewDragOver += (s,e) => {
             if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
-            e.Effects = Busy || ProOpen ? DragDropEffects.None : DragDropEffects.Copy;
+            e.Effects = Busy || ProOpen || DirectorOpen ? DragDropEffects.None : DragDropEffects.Copy;
             e.Handled = true;
         };
         win.PreviewDrop += (s,e) => {
             if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
             e.Handled = true;
-            if (Busy || ProOpen) return;
+            if (Busy || ProOpen || DirectorOpen) return;
             int index = -1;
             for (int i=0;i<2;i++) if (editing && At<Panel>("slots").Children[i].IsMouseOver) index=i;
             ImportFiles((string[])e.Data.GetData(DataFormats.FileDrop),index);
         };
         win.PreviewKeyDown += (s,e) => {
-            if (!ProOpen && !Busy && e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && !KeepTextPaste() && PasteReference())
+            if (!DirectorOpen && !ProOpen && !Busy && e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && !KeepTextPaste() && PasteReference())
                 e.Handled = true;
         };
         SwitchMode(false);
@@ -130,7 +130,10 @@ internal sealed partial class Desk
         prompts[Mode] = Box("prompt").Text;
         editing = edit;
         Reveal(At<StackPanel>("refs"));
-        Box("prompt").Text = prompts[Mode];
+        applyingProgrammaticPrompt = true;
+        try { Box("prompt").Text = prompts[Mode]; }
+        finally { applyingProgrammaticPrompt = false; }
+        OnStudioModeSwitched(editing);
         SelectButton(B("textMode"),!editing);
         SelectButton(B("editMode"),editing);
         L("promptLabel").Text = editing ? "修改要求" : "提示词";
@@ -162,6 +165,7 @@ internal sealed partial class Desk
 
     void ReferencesChanged()
     {
+        referenceRevision++;
         results[1] = null;
         pages[1].Clear();selectedPage[1]=0;
         RedrawSlots();
@@ -170,6 +174,7 @@ internal sealed partial class Desk
         Fill(0);
         elapsed.Reset();
         Say(refs[0]==null ? "请添加原图" : refs[1]==null ? "已载入原图，请描述要修改的内容" : "可在修改要求中用「图一」「图二」指定参考图");
+        OnStudioReferencesChanged();
     }
 
     void UpdateDimensions()
@@ -285,6 +290,8 @@ internal sealed partial class Desk
 
     bool KeepTextPaste()
     {
+        if (DirectorOpen) return true;
+        if (Keyboard.FocusedElement is PasswordBox) return true;
         var box = Keyboard.FocusedElement as TextBox;
         if (box == null || box.IsReadOnly) return false;
         if (box != Box("prompt")) return true;

@@ -13,11 +13,11 @@ internal static class Program
     [STAThread] static int Main(string[] args)
     {
         bool first;
-        using (var mutex=new Mutex(true,@"Local\QwenStudio3.UI",out first))
+        using (var mutex=new Mutex(true,StudioSetup.MutexName,out first))
         {
             if(!first){
                 try { Desk.ActivateExisting(); } catch (Exception) { }
-                MessageBox.Show("画室已在运行。请从右上角主题菜单进入「环境管理」。","千问画室 V3.1.4 无审查版");
+                MessageBox.Show("画室已在运行。请从右上角主题菜单进入「环境管理」。","千问画室 V3.2.0 无审查版");
                 return 0;
             }
             try {
@@ -31,9 +31,9 @@ internal static class Program
                 app.Shutdown();
                 return 0;
             }catch(Exception e){
-                string log=Path.Combine(StudioSetup.AppDir,"startup-error.log");
+                string log=Path.Combine(StudioSetup.TestHomeOverride??StudioSetup.AppDir,"startup-error.log");
                 try { File.WriteAllText(log,e.ToString()); } catch(Exception){log="当前目录不可写";}
-                MessageBox.Show(e.GetBaseException().Message+"\n\n启动日志  "+log,"千问画室 V3.1.4 无审查版",MessageBoxButton.OK,MessageBoxImage.Error);
+                MessageBox.Show(e.GetBaseException().Message+"\n\n启动日志  "+log,"千问画室 V3.2.0 无审查版",MessageBoxButton.OK,MessageBoxImage.Error);
                 return 1;
             }finally {mutex.ReleaseMutex();}
         }

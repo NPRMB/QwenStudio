@@ -1,0 +1,55 @@
+{
+  "model": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+  "weights": [
+    {
+      "dir": "Qwen4",
+      "name": "Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-00001-of-00002.gguf",
+      "bytes": 12709689632,
+      "sha256": "ea8aebb0039f5473b6c36191a45b71465df6c14935201aea24a77a38cac508ba",
+      "url": "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/resolve/15a106ab34b68be0f4198355b9292c4d92fa9a3b/Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-00001-of-00002.gguf?download=true",
+      "role": "shard1",
+      "required": true
+    },
+    {
+      "dir": "Qwen4",
+      "name": "Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-00002-of-00002.gguf",
+      "bytes": 11520258240,
+      "sha256": "49b857ad091ade192fedea77effbb613853803ec78cfef2a021d0502106ad089",
+      "url": "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/resolve/15a106ab34b68be0f4198355b9292c4d92fa9a3b/Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-00002-of-00002.gguf?download=true",
+      "role": "shard2",
+      "required": true
+    },
+    {
+      "dir": "Qwen4",
+      "name": "Qwen4-35B-A3B-Uncensored-Repair-LoRA.gguf",
+      "bytes": 4006208,
+      "sha256": "3b7dcd443e382f838a2e39a8a20d499bee2adf2f1095d1e99e263975618fb1ae",
+      "url": "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/resolve/15a106ab34b68be0f4198355b9292c4d92fa9a3b/Qwen4-35B-A3B-Uncensored-Repair-LoRA.gguf?download=true",
+      "role": "repair",
+      "required": false
+    }
+  ],
+  "runtimeBuild": "b13810",
+  "runtime": [
+    {
+      "browser_download_url": "https://github.com/ggml-org/llama.cpp/releases/download/b13810/cudart-llama-bin-win-cuda-12.4-x64.zip",
+      "digest": "sha256:8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6",
+      "name": "cudart-llama-bin-win-cuda-12.4-x64.zip"
+    },
+    {
+      "browser_download_url": "https://github.com/ggml-org/llama.cpp/releases/download/b13810/llama-b13810-bin-win-cpu-x64.zip",
+      "digest": "sha256:569042e4175c4c478a426aed1d6493c658fe41ae4217b60791125d998faa8e88",
+      "name": "llama-b13810-bin-win-cpu-x64.zip"
+    },
+    {
+      "browser_download_url": "https://github.com/ggml-org/llama.cpp/releases/download/b13810/llama-b13810-bin-win-cuda-12.4-x64.zip",
+      "digest": "sha256:a86ca76b4547d140fbd43d5410149126d15260302edc144d4f76548700269f32",
+      "name": "llama-b13810-bin-win-cuda-12.4-x64.zip"
+    },
+    {
+      "browser_download_url": "https://github.com/ggml-org/llama.cpp/releases/download/b13810/llama-b13810-bin-win-vulkan-x64.zip",
+      "digest": "sha256:7850b6925a12084c97f459ef95c710d979319f3fa1975d5f10f797418b9eb87a",
+      "name": "llama-b13810-bin-win-vulkan-x64.zip"
+    }
+  ]
+}

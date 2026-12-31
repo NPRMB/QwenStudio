@@ -43,6 +43,12 @@ internal sealed partial class Desk
     {
         if(!acceptedThisRun)return false;
         try{
+            string testHome=StudioSetup.TestHomeOverride;
+            if(testHome!=null){
+                string expected=Path.GetFullPath(Path.Combine(testHome,"Studio")).TrimEnd('\\','/');
+                string actual=Path.GetFullPath(folder).TrimEnd('\\','/');
+                if(!string.Equals(actual,expected,StringComparison.OrdinalIgnoreCase))return false;
+            }
             if(HasNotice(folder))return true;
             string file=Path.Combine(folder,NoticeFile);
             if(!LocalDisks.Ordinary(folder)||(File.Exists(file)&&!LocalDisks.Ordinary(file)))return false;
@@ -50,14 +56,8 @@ internal sealed partial class Desk
             return true;
         }catch(Exception){return false;}
     }
-    internal static bool FirstNotice()
+    static int SavedThemeIndex(string home)
     {
-        var app=StudioSetup.AppDir;
-        var home=StudioSetup.KnownHome();
-        if(HasNotice(app)||(home!=null&&HasNotice(Path.Combine(home,"Studio")))){
-            acceptedThisRun=true;
-            return true;
-        }
         int index=4;
         try{
             if(home!=null){
@@ -65,11 +65,36 @@ internal sealed partial class Desk
                 if(LocalDisks.Ordinary(file)&&new FileInfo(file).Length<65536){
                     var prefs=new JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(File.ReadAllText(file));
                     object key;
-                    if(prefs.TryGetValue("theme",out key))
+                    if(prefs!=null&&prefs.TryGetValue("theme",out key))
                         for(int i=0;i<themes.Length;i++)if(themes[i].Key==key as string)index=i;
                 }
             }
         }catch(Exception){/* use the default cover */}
+        return index;
+    }
+    internal static bool FirstNotice()
+    {
+        string testHome=StudioSetup.TestHomeOverride;
+        if(testHome!=null){
+            string testStudio=Path.Combine(testHome,"Studio");
+            if(HasNotice(testStudio)){
+                acceptedThisRun=true;
+                return true;
+            }
+            if(!ShowNotice(null,SavedThemeIndex(testHome)))return false;
+            acceptedThisRun=true;
+            try{Directory.CreateDirectory(testStudio);}catch(Exception){}
+            if(!RememberNotice(testStudio))
+                MessageBox.Show("当前测试目录无法保存确认记录。本次可继续，重新启动时可能需要再次确认。","千问画室");
+            return true;
+        }
+        var app=StudioSetup.AppDir;
+        var home=StudioSetup.KnownHome();
+        if(HasNotice(app)||(home!=null&&HasNotice(Path.Combine(home,"Studio")))){
+            acceptedThisRun=true;
+            return true;
+        }
+        int index=SavedThemeIndex(home);
         if(!ShowNotice(null,index))return false;
         acceptedThisRun=true;
         if(!RememberNotice(app))

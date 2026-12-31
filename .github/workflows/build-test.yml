@@ -39,3 +39,19 @@ jobs:
           .\release.ps1 -Target Portable -Destination ..\dist-ci
           .\release.ps1 -Target Source -Destination ..\dist-ci
           Get-Content -LiteralPath ..\dist-ci\SHA256SUMS.txt
+
+      - name: Verify clean rebuild from Source.zip (T41)
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $extract = (Join-Path (Resolve-Path ..).Path 'source-verify')
+          [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path '..\dist-ci\QwenStudio-3.2.0-Source.zip').Path, $extract)
+          $srcDir = Join-Path $extract 'src'
+          Push-Location $srcDir
+          try {
+            .\build.ps1 -Destination ..\source-build
+            .\build.ps1 -SetupHelper -Destination ..\source-helper
+            .\build.ps1 -Test -Destination ..\source-test
+            ..\source-test\QwenDesk.exe
+            if ($LASTEXITCODE -ne 0) { throw "Clean Source.zip smoke suite failed with exit code $LASTEXITCODE" }
+          } finally { Pop-Location }

@@ -1,43 +1,50 @@
-# 千问画室 V3.1.4 升级报告
+# 千问画室 V3.2.0 升级报告
 
-从 V3.1.3（或 V3.1.2）升级。本版重点是修复强制停止后的异步提交竞态、打磨剪贴板与批量翻页细节，并补齐 UTF-8 BOM 编译门禁、驱动测试矩阵与 GitHub Actions 自动化验证。模型来源、推荐参数、出图节点和配置格式保持不变。
+从 V3.1.4（或 V3.1.3 / V3.1.2）升级。本版在不改变生图工作流、模型锁定仓库、七套主题与无审查定位的前提下，新增**可选 AI 视觉导演**（本地 `Qwen4 + llama.cpp` 与可选在线 OpenAI 兼容 API 双引擎同构）、11 份嵌入式规则预设、四层 Liquid Glass 视觉导演界面，以及本地生图与本地文字助手的显存串行协同机制。未配置或不使用文字助手时，生图流程与 V3.1.4 保持一致，不自动下载文字模型，也不常驻后台文字进程。
 
 ## 1. 用户与维护者能感受到的变化
 
-| 项目 | V3.1.3 | V3.1.4 |
+| 项目 | V3.1.4 | V3.2.0 |
 |---|---|---|
-| 强制停止后立即重新生成 | 旧提交请求退栈时可能误清 `sending`，使生成按钮提前解锁 | `finally` 绑定 `runSerial` 且记录待定 `prompt_id`，彻底隔离过期请求与迟到进度 |
-| 提交超时核对期间点取消 | 队列已删除后仍等待 8 次轮询（约 10 秒）才结束 | 取消状态下连续 2 次确认不在队列即刻结束 |
-| 提交途中后台进程崩溃 | 可能先短暂提示“提交响应超时，正在核对任务…” | 检测到自有后台已退出时直接报告服务中断 |
-| `Ctrl + V` 焦点边界 | 光标在可编辑的种子输入框且剪贴板只有截图时，按 `Ctrl + V` 会误切到图生图 | 非提示词输入框聚焦时不触发参考图粘贴 |
-| 剪贴板粘贴超大位图 | 文件读取限制 1 亿像素，剪贴板位图未做同等限制 | `FromPixels` 统一拦截超 1 亿像素位图，显式释放剪贴板 PNG 流 |
-| 批量成图翻页 | 仅能点击界面底部 `‹` / `›` 按钮 | 主界面（非输入态）及放大预览层均支持键盘 `←` / `→` 翻页 |
-| 中文源码编码门禁 | 手工核对，AI 或编辑器洗掉 BOM 易导致 PowerShell 5.1 / Inno 乱码 | `build.ps1` 自动校验全部含非 ASCII 源码的 UTF-8 BOM |
-| 离线冒烟与 CI | 33 项断言，深层目录易触发 108 字符限制 | 扩展至 43 项断言（含 SM/CUDA 驱动矩阵与队列核对），缩短测试临时目录并接入 GitHub Actions |
+| 提示词创作辅助 | 手动撰写提示词 | 新增**可选 AI 视觉导演**：主界面 `✨ AI 润色` + `💬 视觉导演` 浮层，完整覆盖 5 种创作模式（文生图 / 图生图 / 创意提案 / 多轮工作室 / 自由聊天）与 11 份可定制预设 |
+| 双文字引擎同构 | 无 | 默认**本地引擎**（`llama.cpp b13810` + `Qwen4-35B-A3B-Uncensored-GGUF`），可选切换**在线 OpenAI 兼容 API**；两者共享完全一致的 11 预设与 5 模式规则链，本地失败绝不静默回退云端 |
+| 本地文字模型复用 | 无 | 支持外部只读复用已有 `Qwen4` 权重（绝不复制 24 GB GGUF 文件）；同目录双分片 SHA-256 强校验，损坏不删原文件 |
+| 显存与空闲管理 | 仅管理 ComfyUI | `InferenceCoordinator` 串行协调本地 GPU：按需冷启动、生图前自动卸载本地文字模型、生图批次进行中绝不抢占显存、默认 120 秒空闲自动卸载；在线 API 不受本地 GPU 阻塞 |
+| 预设与隐私安全 | 无文字预设 | 11 份原始无 BOM 预设随程序嵌入并按需释放至 `Config\DirectorPresets\`，升级与卸载清理个人设置时均保留用户修改；API Key 支持当前用户 DPAPI 加密持久化或仅内存保留；对话默认仅存内存、退出清空 |
+| 首次向导体验 | 4 步生图向导 | 第 1 步新增**可选 AI 视觉导演**配置卡片，跳过或文件不全均不阻塞进入生图；显存与系统内存分项展示 |
+| 测试与 CI 验证 | 43 项离线冒烟 | 扩展 `tests\DirectorTests.cs` 至 **299/299** 离线通过（43 既有 + 256 视觉导演），Python V5 ↔ C# 对比 3,200 矩阵 + 369 扩展场景 0 差异；CI 增加从 `Source.zip` 干净重编并运行全量离线套件（T41） |
 
-> 若从 V3.1.2 直接升级，同时包含 V3.1.3 的全部改进：断线保留任务、60 秒慢响应控制面板、30 秒客户端 UUID 幂等任务找回、参考图后台长边 3072 解码、显存已用口径统一、任务栏总进度与后台完成闪烁、桌面无版本号快捷方式自动整理。
+## 2. GTX 1070 8 GB 实机性能与视觉验收摘要
 
-## 2. 升级方法
+以下数据采集自独立测试目录（GTX 1070 8 GB / 24 GB 系统内存，外部只读复用 Qwen4 + ComfyUI，零文件复制，仅代表该单机表现）：
 
-- **安装版**：退出画室，运行 `QwenStudio-3.1.4-Setup.exe`，沿用原安装目录直接覆盖升级。
-- **免安装版**：退出画室，把 `QwenStudio-3.1.4-Windows-x64.zip` 完整解压到新文件夹，运行其中的 `QwenDesk.exe --setup`，选择原来的数据目录并完成配置。
-- 配置、作品、模型和外部 ComfyUI 不在安装包的覆盖范围内。升级前仍建议备份重要作品。
-
-## 3. 代码与工程改动
-
-| 文件 | 内容 |
+| 场景 | 实测指标 |
 |---|---|
-| `Generation.cs` | `Generate` 的 `finally` 校验 `runSerial`；引入 `pendingJob` 过滤提交阶段过期 WebSocket 消息 |
-| `Batch.cs` | `NextPicture` 的 `finally` 校验 `runSerial`；提交异常时若自有后台已退出立即报错；`BrowseResult` 支持放大预览同步翻页 |
-| `Outage.cs` | 取消状态下的 `ConfirmJob` 缩短为 2 次确认即收敛；开放 `Queued` 供离线测试直接断言 |
-| `Editing.cs` | `KeepTextPaste` 保护 `seed` 等非提示词输入框；`FromPixels` 统一 1 亿像素上限并释放剪贴板 PNG 流 |
-| `View.cs` | 放大预览与主界面（非输入焦点）支持 `←` / `→` 批量结果翻页 |
-| `build.ps1` / `release.ps1` | 增加非 ASCII 源码 UTF-8 BOM 强制检查；源码包白名单纳入 `.github` 工作流与模板；版本号升至 `3.1.4` |
-| `tests/Smoke.cs` / `tests/DiscoveryTests.cs` | 补齐驱动兼容矩阵与 `Outage.Queued` 离线测试；缩短测试沙箱目录前缀避免深路径误报 |
-| `.github/workflows/build-test.yml`（新增） | GitHub Actions 自动编译主程序、安装辅助程序、跑离线测试并校验免安装/源码打包 |
-| `.github/ISSUE_TEMPLATE/bug_report.yml`（新增） | 结构化问题反馈表单与隐私脱敏提示 |
-| `App.cs` / `Program.cs` / `panel.xaml` / `Wizard.xaml` / `installer/QwenStudio.iss` | 同步版本号至 `3.1.4`，保持 `AppId` 与 `NoticeRevision` 不变 |
+| 本地 Qwen4 首次冷加载（16384 ctx / Repair LoRA 开 / CUDA `--fit on`） | llama-server 启动加载 **18.3 s**（首次 24 GB SHA-256 校验另需 56.7 s），显存 927 → 6928 MiB |
+| 本地 Qwen4 推理（首轮 vs 热轮连续对话） | 首轮 TTFT 28.32 s / **15.58 tok/s**；热轮 TTFT 3.32–6.10 s / **16.12–16.86 tok/s**，峰值显存 6953–7129 MiB，进程 RSS ~11.2–11.6 GiB |
+| 显存卸载交接（`UnloadLocalTextAsync` / `AcquireForImageAsync`） | **1.56–1.63 s** 彻底退出，显存回落至 ~926–1096 MiB，0 残留进程 |
+| 1024×1024 生图（seed 42，无助手基线 vs 3 轮润色交接后） | 基线 **168.14 s**（峰值显存 7375 MiB） vs 交接后 **167.51 s**（含卸载 169.06 s，峰值显存 7421 MiB）；输出 PNG 零对话/预设/密钥/路径泄漏 |
+| WPF 界面与主题验收 | 16 组完整窗口渲染通过：L1–L4、7 套主题、3 档动效、928×664 / 1366×768 / 1920×1080、125%/150% DPI 与向导第 1 步非阻塞 |
 
-## 4. 回退
+> **证据边界**：离线测试、V5 对比、GTX 1070 实机推理/交接、16 组 WPF 界面验收及模拟升级目录校验均已通过；全新 Windows 环境下的交互式 Inno 安装界面及 RTX 3060 / 4080 实机表现尚未在本机复测。
 
-退出画室后，运行 V3.1.3 或 V3.1.2 安装程序并选择同一目录即可回退。各版本使用相同的 `Config` 配置格式。回退前建议备份 `Config` 和作品目录。
+## 3. 升级方法
+
+- **安装版**：退出画室，运行 `QwenStudio-3.2.0-Setup.exe`，沿用原安装目录直接覆盖升级。`AppId` 与 `NoticeRevision = "1.1"` 均保持不变，现有生图配置、作品与自定义预设全部保留。
+- **免安装版**：退出画室，把 `QwenStudio-3.2.0-Windows-x64.zip` 完整解压到新文件夹，运行其中的 `QwenDesk.exe --setup`，选择原来的数据目录并完成配置。
+- **卸载保护**：交互卸载中「运行日志」同步清理 `llama-server.log*` 与画室自管 `llm-sessions`；「个人设置」同步清理 `director.json` 与 `director.secret` 但**保留 `Config\DirectorPresets\`**；画室自管 `TextEngine` 为独立未默认勾选选项，且绝不触碰外部文字模型目录。
+
+## 4. 代码与工程改动
+
+| 模块 / 文件 | 内容 |
+|---|---|
+| `DirectorContracts.cs` / `PromptCatalog.cs` / `PromptComposer.cs` / `DirectorSnapshot.cs` / `DirectorSession.cs` / `TextAssets.cs` / `DirectorSettings.cs` | 纯 C# 5 视觉导演规则引擎、11 预设校验/对比/恢复、V5 路由与消息编排、会话/分支/对比/续写/脱敏导出、Qwen4 与 `llama.cpp b13810` 资产发现校验、`Config\director.json` |
+| `SseParser.cs` / `SecretStore.cs` / `TextBackend.cs` / `LlamaClient.cs` / `RemoteOpenAiClient.cs` / `InferenceCoordinator.cs` | UTF-8 跨分片 SSE 解析、CurrentUser DPAPI 密钥存储、`llama-server.exe` 子进程 Job Object 与 `--api-key-file` 管控、本地/在线同构 `ITextInferenceClient`、GPU 串行协调与 120s 空闲卸载 |
+| `Director.xaml` / `DirectorView.cs` / `WizardDirector.cs` / `panel.xaml` / `App.cs` / `Themes.cs` / `Motion.cs` / `View.cs` / `Editing.cs` / `Generation.cs` / `Batch.cs` / `Wizard.*` | 四层 Liquid Glass 视觉导演界面、7 主题与 3 档动效联动、L1 内联润色与防覆盖版本锁、向导第 1 步可选卡片、生图前 GPU 交接提示 |
+| `Program.cs` / `Notice.cs` / `StudioSetup.cs` / `Deploy.cs` / `installer\SetupSupport.cs` / `installer\QwenStudio.iss` | `QWENSTUDIO_TEST_HOME` 隔离测试开关、`TextEngine` 与 `DirectorPresets`/`llm-sessions` 目录白名单与卸载选项、版本号升至 `3.2.0`（保留 `AppId`） |
+| `build.ps1` / `release.ps1` / `.github\workflows\build-test.yml` | 新增 `/r:System.Security.dll`、11 预设 SHA-256 与无 BOM 门禁、ASCII 资源名嵌入、`Source.zip` 白名单更新与 CI 干净源码重编检查 |
+| `tests\DirectorTests.cs` / `tests\Smoke.cs` | 接入完整视觉导演离线测试套件，保留全部 43 项既有断言 |
+
+## 5. 回退
+
+退出画室后，运行 V3.1.4 安装程序并选择同一目录即可回退生图程序。V3.2.0 新增的 `director.json`、`director.secret`、`DirectorPresets` 与 `TextEngine` 与 V3.1.4 生图配置分离。回退前建议备份 `Config` 和作品目录。

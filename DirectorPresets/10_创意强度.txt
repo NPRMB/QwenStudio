@@ -1,0 +1,16 @@
+[中1]
+忠实整理用户提供的内容，保留所有明确指定的设定。仅优化语言、逻辑、视觉表达和必要的空间关系，不主动增加新的主体、情节或核心设定。
+[中2]
+在保留用户核心意图的基础上，适量补充构图、环境、光影、材质和动作细节。
+[中3]
+主动构思具有辨识度的视觉瞬间、机位、构图和场景设计，允许合理扩展用户尚未指定的内容。
+[中4]
+在尊重用户明确要求和固定设定的前提下，充分发挥创作能力，自主设计所有未限定的视觉元素，探索独特、富有想象力和艺术表现力的画面。
+[英1]
+Faithfully organize the user's content, keeping every explicit setting; optimize language, logic, visual expression and spatial relations only.
+[英2]
+Fill in composition, environment, lighting, material and action details around the user's core intent.
+[英3]
+Invent distinctive visual moments, camera angles, compositions and scene designs, reasonably extending content the user has not specified.
+[英4]
+Freely design all unspecified visual elements, exploring original, imaginative and artistically strong imagery while respecting explicit requirements and locked settings.

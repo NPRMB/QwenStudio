@@ -148,11 +148,12 @@ internal static partial class Wizard
             B("copyError").Click+=delegate {Copy(errorDetails);};
             B("next").Click+=delegate {Next();};
             B("back").Click+=delegate {Back();};
+            SetupDirectorStep();
             UI<Border>("track").SizeChanged+=delegate {Progress(percent);};
             folderTimer.Tick+=delegate {WatchFolder();};
             diskTimer.Tick+=delegate {diskTimer.Stop();RefreshSpace();};
             win.Closing+=Closing;
-            win.Closed+=delegate {closed=true;CancelWarmup();folderTimer.Stop();diskTimer.Stop();};
+            win.Closed+=delegate {closed=true;CancelWarmup();DisposeDirectorStep();folderTimer.Stop();diskTimer.Stop();};
             win.ContentRendered+=delegate { Detect(false); };
         }
 
@@ -246,8 +247,8 @@ internal static partial class Wizard
             var rig=plan.Hardware;
             string vram=rig.VramMB>0 ? (rig.VramMB/1024d).ToString("0.#")+" GB" : "未知";
             string ram=rig.RamMB>0 ? (rig.RamMB/1024d).ToString("0.#")+" GB" : "未知";
-            L("machine").Text="显存 "+vram+"     ·     内存 "+ram+(String.IsNullOrEmpty(rig.Driver)?"":"     ·     驱动 "+rig.Driver.Replace(" · CUDA ","  /  最高支持 CUDA "));
-            L("machine").ToolTip="当前可用显存 "+(rig.FreeVramMB>0?(rig.FreeVramMB/1024d).ToString("0.0")+" GB":"未知")+"   ·   可用内存 "+(rig.FreeRamMB>0?(rig.FreeRamMB/1024d).ToString("0.0")+" GB":"未知");
+            L("machine").Text="独显显存 "+vram+"     ·     系统内存 "+ram+(String.IsNullOrEmpty(rig.Driver)?"":"     ·     驱动 "+rig.Driver.Replace(" · CUDA ","  /  最高支持 CUDA "));
+            L("machine").ToolTip="当前可用独显显存 "+(rig.FreeVramMB>0?(rig.FreeVramMB/1024d).ToString("0.0")+" GB":"未知")+"   ·   可用系统内存 "+(rig.FreeRamMB>0?(rig.FreeRamMB/1024d).ToString("0.0")+" GB":"未知");
             L("platform").Text=String.Join("  ·  ",new[]{rig.SystemName,rig.Cpu}.Where(x=>!String.IsNullOrWhiteSpace(x)));
             L("platform").ToolTip=L("platform").Text;
             Visible("platform",L("platform").Text.Length>0);
@@ -385,7 +386,7 @@ internal static partial class Wizard
         void SetStep(int target)
         {
             step=target;
-            if(step!=1) folderTimer.Stop();
+            if(step!=1){folderTimer.Stop();DisposeDirectorStep();}
             var pages=new[]{"config","prepare","installing","ready"};
             var titles=new[]{"选择本机配置","检查本机资源","配置本地环境","可以开始创作了"};
             var descriptions=new[]{
@@ -417,7 +418,7 @@ internal static partial class Wizard
             ClearError();
             UI<ScrollViewer>("body").ScrollToTop();
             if(step==0)UpdateProfile();
-            if(step==1)SourceChanged();
+            if(step==1){SourceChanged();OnEnterDirectorStep();}
             if(step==3)Footer("已保存本机方案。");
             Buttons();
         }
@@ -616,6 +617,7 @@ internal static partial class Wizard
         async void Install()
         {
             if(Running || !Ready)return;
+            DisposeDirectorStep();
             installFailed=false;
             StartOperation(true);
             SetStep(2);
@@ -638,10 +640,11 @@ internal static partial class Wizard
                 Progress(55);
                 var validate=Updates(attempt,55,45);
                 var result=await Task.Run(()=>StudioSetup.ValidateAndSave(plan,validate,token),token);
+                string directorSummary=await ApplyOptionalDirectorSetupAsync(token);
                 attempt++;
                 L("readyGpu").Text=plan.Hardware.Gpu;
                 L("readyModel").Text=Catalog.Get(plan.ModelId).Label+"    ·    "+Catalog.Get(plan.EncoderId).Label+"    ·    "+result.Size+" × "+result.Size;
-                L("summary").Text=result.Summary;
+                L("summary").Text=result.Summary+directorSummary;
                 L("readyFolder").Text=(plan.Shared?"直接复用  ·  "+plan.Runtime+"\n":"独立部署  ·  ")+plan.Home;
                 SetStep(3);
             }

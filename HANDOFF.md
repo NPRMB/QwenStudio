@@ -1,4 +1,4 @@
-﻿# 千问画室 V3.1.4 无审查版 开发交接
+﻿# 千问画室 V3.2.0 无审查版 开发交接
 
 这份文档给接手源码的人和编程 Agent。所有路径以本文件所在的 `src` 为起点。没有原作者的电脑、聊天记录或本地模型，也能阅读、改界面和编译。要实际生成图片，仍需匹配的 NVIDIA 设备、驱动、ComfyUI 和模型。
 
@@ -30,6 +30,9 @@
 | 断线重连、任务找回、任务栏 | [Outage.cs](Outage.cs)、[Taskbar.cs](Taskbar.cs) | 任务 ID、runSerial、批量种子顺序、取消和强制停止 |
 | 图生图、双参考图 | [Editing.cs](Editing.cs)、[EditWorkflow.cs](EditWorkflow.cs) | 拖放、粘贴、尺寸、参考图副本、可编辑工作流 |
 | 专业参数 | [Professional.cs](Professional.cs)、[ProGraph.cs](ProGraph.cs) | 推荐模式、节点替换、负面提示词、步数和噪声序列 |
+| AI 视觉导演规则与会话 | [DirectorContracts.cs](DirectorContracts.cs)、[PromptCatalog.cs](PromptCatalog.cs)、[PromptComposer.cs](PromptComposer.cs)、[DirectorSession.cs](DirectorSession.cs)、[DirectorSnapshot.cs](DirectorSnapshot.cs)、[TextAssets.cs](TextAssets.cs)、[DirectorSettings.cs](DirectorSettings.cs) | 11 份无 BOM 预设、3200 路由组合、双分片校验、`director.json` |
+| 本地/在线文字引擎与 GPU 协同 | [SseParser.cs](SseParser.cs)、[SecretStore.cs](SecretStore.cs)、[TextBackend.cs](TextBackend.cs)、[LlamaClient.cs](LlamaClient.cs)、[RemoteOpenAiClient.cs](RemoteOpenAiClient.cs)、[InferenceCoordinator.cs](InferenceCoordinator.cs) | UTF-8 分片 SSE、DPAPI 密钥、`--api-key-file`、串行 GPU 与 120s 空闲卸载 |
+| 视觉导演界面与向导集成 | [Director.xaml](Director.xaml)、[DirectorView.cs](DirectorView.cs)、[WizardDirector.cs](WizardDirector.cs)、[panel.xaml](panel.xaml) | 7 主题动态资源、3 档动效、焦点与热键隔离、向导第 1 步非阻塞 |
 
 ## 2. 为什么这样设计
 
@@ -66,9 +69,11 @@ Program.Main → 单实例互斥 → Desk.FirstNotice → StudioSetup.Start
 ```text
 <Home>/
   Studio/                   安装的程序、主题、工具
-    runtime/                ComfyUI.log、轮转日志、references.list、sessions/
+    runtime/                ComfyUI.log、llama-server.log、轮转日志、references.list、sessions/、llm-sessions/
   Config/                   hardware.json、environment.json、models.json
-                            recommended.json、settings.json
+                            recommended.json、settings.json、director.json、director.secret
+    DirectorPresets/        11 份可编辑视觉导演预设副本（升级与卸载清理设置时保留）
+  TextEngine/               可选画室自管文字引擎运行包（带 .qwen-data-v3；外部模型目录仅只读引用）
   Workspace/                直接复用模式的 input、output、user、custom_nodes、models
   Engine/                   独立部署模式的 python_embeded 和 ComfyUI
     ComfyUI/output/         独立模式的成图
@@ -200,6 +205,7 @@ WPF 以设备无关单位排版。100% 缩放下 1 单位通常对应 1 个物�
 | 3.1.2 | 发布者反馈：GTX 1070、RTX 4080、RTX 3060 笔记本已跑通，安装、覆盖升级和卸载均已测试。GTX 1070 截图记录 1024 × 1024 用时 02:59。RTX 4060 笔记本测试中。 | 未附逐项测试日志。不代表所有驱动、模型、附加清理选项和专业参数组合均已覆盖。 |
 | 3.1.3 | 发布者反馈：已测试，未发现问题。 | 未附显卡型号和逐项测试日志。 |
 | 3.1.4 | 已通过主程序、SetupSupport、Inno 安装包、免安装包、源码包完整编译，离线测试程序 43 项断言全部通过。 | 打包机未执行安装器交互界面或实机 GPU 出图；实机表现沿用相同推理链路，仍以用户硬件实测为准。 |
+| 3.2.0 | 已通过主程序、SetupSupport、Inno 安装包、免安装包与源码包构建；离线测试 299/299 通过（43 项既有 + 256 项视觉导演），Python V5 ↔ C# 对比 3,200 矩阵 + 369 扩展场景 0 差异；GTX 1070 8 GB / 24 GB 内存独立测试目录实测通过 Qwen4 16K 冷/热推理（冷载 18.3s / 15.58–16.86 tok/s / 峰值显存 6953 MiB）、1.56s 卸载交接与 1024×1024 生图（基线 168.14s vs 交接后 167.51s，PNG 零对话泄漏）；16 张 WPF 实机窗口截图覆盖 L1–L4、7 主题、3 档动效、125%/150% DPI 与向导非阻塞。 | 本机未在全新 Windows PC 上跑完整交互式 Inno 安装/卸载界面，亦未在 RTX 3060 / 4080 实机复测；实测耗时仅代表当前单机 GTX 1070 配置，不代表其他显卡或驱动表现。 |
 
 下一位维护者在获得测试授权后，可以按以下顺序验证。若只要求阅读、出方案或打包，遵守当次任务边界。
 
@@ -325,3 +331,19 @@ Inno 负责自己的应用清单和系统注册项，交互卸载前可额外选
 - **粘贴与键盘翻页边界**：`KeepTextPaste` 保证焦点位于 `seed` 等非 `prompt` 可编辑 `TextBox` 时绝不把剪贴板图片当成参考图导入；`FromPixels` 统一拦截超过 1 亿像素（`100000000L`）的剪贴板或文件位图。键盘 `←` / `→` 翻页在非 `zoom` 模式下挂载于冒泡事件 `win.KeyDown`，并避开 `TextBox`、`ComboBox`、`dial`（三档动效滑块）和 `scrim` 弹层，切勿改回隧道事件 `PreviewKeyDown` 抢走子控件方向键。
 - **自动编码门禁与 C# 5 红线**：`build.ps1` 已内置非 ASCII 源码的 UTF-8 BOM 自动检查（覆盖 `.ps1`、`.cs`、`installer\*.cs`、`.iss`、`.isl`、`tests\*.cs`）。任何 AI Agent 用无 BOM 工具改写中文源码后都会在编译首步收到明确报错，按 UTF-8 with BOM 重新保存即可。系统 `csc.exe` 仅支持 C# 5，切勿引入 C# 6+ 语法。
 - **测试与 GitHub CI**：`tests/Smoke.cs` 现包含 `DriverAndQueueTests`（覆盖 SM 6.1 / 8.6 / 8.9 / 12.0 / 5.2 与 CUDA 驱动兼容边界及 `Desk.Queued`），`tests/DiscoveryTests.cs` 缩短了沙箱目录前缀以兼容 CI 和较深的工作路径。仓库内 `.github/workflows/build-test.yml` 在 `windows-latest` 上自动验证主程序、安装辅助程序、43 项离线测试及免安装/源码打包，并由 `release.ps1` 同步收入 `Source.zip`。
+
+## 17. V3.2.0 可选 AI 视觉导演、本地/在线双引擎与测试隔离
+
+完整改动见 [升级报告](UPGRADE.md)。本版保持 `AppId`、`NoticeRevision = "1.1"`、`Catalog.All` 生图模型清单、工作流图结构与 `settings.json` 结构零破坏性变更。
+
+- **11 份原始预设与构建门禁**：`DirectorPresets\*.txt` 与 `DirectorAssets\preset_manifest.json` 必须保持**无 UTF-8 BOM** 且逐字节匹配 SHA-256（受 `.gitattributes` `-text` 保护）。`build.ps1` 在调用 `csc.exe` 前以 `[IO.File]::ReadAllText(..., [Text.Encoding]::UTF8)` 解析清单，校验 11/11 SHA-256 与无 BOM，并以 ASCII 逻辑资源名 `DirectorPresets.<NN>.txt` 嵌入程序集，避免英文 Windows CI 代码页差异。含非 ASCII 的 `.cs` / `.ps1` / `.iss` / `.isl` 仍强制 UTF-8 with BOM。
+- **双引擎同构与严格参数边界**：本地（`LlamaClient` + `TextBackend` 管控 `llama-server.exe`）与在线（`RemoteOpenAiClient`）共用同一套 `PromptCatalog` / `PromptComposer` / `DirectorSession` / `SseParser`。默认本地引擎，失败绝不静默切向在线；在线请求由 `RequestPlan.BuildRequestBody()` 严格剥离 `top_k`、`min_p`、`repeat_penalty`、`chat_template_kwargs` 与 `stream_options`。在线端点默认要求 `https://`，仅对本机回环放行 `http://`。
+- **密钥与进程卫生**：`build.ps1` 新增 `/r:System.Security.dll` 供 `SecretStore` 使用 Windows CurrentUser DPAPI 加密 `Config\director.secret`（取消勾选记住时调用 `DeletePersistedKeyOnly()` 仅删磁盘密文保留内存会话）。`TextBackend` 通过子进程专用 `STARTUPINFOEX` Job Object、`--api-key-file`（位于带 `.qwenllm-owner` 标记的 `Studio\runtime\llm-sessions\<hex32>`）与密钥脱敏轮转日志隔离进程与隐私（绝不传 `--verbose`/`--verbose-prompt`）；`LlamaClient` 校验 `OwnsListener` 防止端口抢占误连外部服务。
+- **GPU 串行协同**：`InferenceCoordinator` 以 `gpuGate` 串行保护本地 `llama-server` 与 ComfyUI 生图（生图前调用 `AcquireForImageAsync` 释放本地文字模型，生图批次结束由 `EndRun` 调用 `ReleaseImage`；默认 120s 空闲自动卸载），并用独立 `onlineTextGate` 允许在线 API 在本地生图期间并发运行。
+- **隔离测试开关 `QWENSTUDIO_TEST_HOME`**：未设置时生产行为与 V3.1.4 100% 一致。设置为本机有效非重解析路径时，`StudioSetup.MutexName` 切换为 `Local\QwenStudio3.UI.Test.<sha8>`，`KnownHome()` 锁定测试目录，`Notice.cs` 仅读写 `<TestHome>\Studio\Studio.notice`，`ValidateAndSave` 跳过 `AppDir\Studio.home` 与桌面快捷方式创建。
+- **目录与卸载边界**：`Deploy.CheckHome` / `CheckPrivate` 放行 `TextEngine`（需 `.qwen-data-v3`）、`Studio\runtime\llama-server.log*` / `llm-sessions` 与 `Config\director.json` / `director.secret` / `DirectorPresets`。`SetupSupport.RemoveOptions` 清理 `logs` 时含 `llama-server.log*` 与自管 `llm-sessions`，清理 `prefs` 时含 `director.json` / `director.secret` 且**保留 `Config\DirectorPresets`**，自管 `TextEngine` 作为独立未默认勾选选项且绝不触碰外部文字模型目录。
+- **测试与干净源码验证**：`tests\Smoke.cs` 接入 `DirectorTests.RunAll()`（299/299 离线通过：43 项既有 + 256 项视觉导演；Python V5 ↔ C# 对比 3,200 矩阵 + 369 扩展项 0 差异）；`release.ps1` 将 `.gitattributes`、`DirectorPresets\*.txt`、`DirectorAssets\*.json` 与 `Director.xaml` 纳入 `Source.zip`，`.github\workflows\build-test.yml` 在 CI 中额外验证从 `Source.zip` 干净解压重编并跑通全量离线测试。
+- **GTX 1070 8 GB / 24 GB 实机基准（独立测试目录，外部只读复用 Qwen4 + ComfyUI）**：
+  - 本地 Qwen4 (`IQ2_XS`, 16384 ctx, Repair LoRA 开, CUDA `--fit on`)：llama-server 冷载 18.3s（首次 24 GB SHA-256 校验另需 56.7s），首轮 TTFT 28.32s / 15.58 tok/s / 峰值显存 6952 MiB / 峰值 RSS 11200 MiB；热轮 TTFT 3.32–6.10s / 16.12–16.86 tok/s / 峰值显存 6953–7129 MiB；卸载释放 1.56–1.63s（显存回落至 926–1096 MiB，0 残留进程）。
+  - 1024×1024 生图（seed 42）：无文字助手基线 168.14s（峰值显存 7375 MiB）；连续 3 轮本地润色后经 `AcquireForImageAsync` 自动卸载并出图 167.51s（含卸载总计 169.06s，峰值显存 7421 MiB），输出 PNG 元数据零对话历史/预设/密钥/本机路径泄漏。
+  - 视觉与交互验收：16 张完整 WPF 窗口渲染覆盖 L1（928×664 / 1366×768 / 150% DPI，主提示词区 `ActualHeight=81px` 且底部生成按钮常驻无裁切）、L2 全部 7 套主题（含无背景图 `graphite`，开启导演浮层时自动隐藏主工作区与底栏消除透底，WCAG 对比度达标）、L3 高级/在线 API、L4 提案卡片与三栏对比、向导第 1 步未勾选非阻塞及 3 档动效/热键隔离。

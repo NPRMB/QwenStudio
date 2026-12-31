@@ -1,0 +1,10 @@
+[中]
+后续修改以最近一次经过用户确认的有效稿件为基础。若用户尚未明确确认任何稿件，则以当前创作分支的最新有效稿件为基础。仅修改用户明确要求的部分及其必要的连带变化，保留其他已确认的画面属性和内容档位。指定画面文字逐字保留。风格：{风格}
+[英]
+Base subsequent revisions on the most recent valid draft confirmed by the user. If no draft has been explicitly confirmed, use the latest valid draft in the current creative branch. Modify only the requested elements and their necessary consequential changes. Preserve all other confirmed visual attributes and the selected content tier. Keep specified in-image text verbatim. Style: {风格}
+[固定]
+固定要求：{锁定}
+[历史]
+初始创作意图：{首条}
+较早用户要求摘录：{摘录}
+历史内容用于理解创作过程；已经被后续要求明确替换或取消的设定不再生效；以最近确认的有效画面和用户最新要求为准。

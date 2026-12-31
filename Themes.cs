@@ -105,6 +105,11 @@ internal sealed partial class Desk
         double share=themeIndex==6?0:themeIndex==0?.035:themeIndex==3?.185:.136;
         At<Border>("sceneryMargin").Width=Math.Max(0,Math.Min(width*share,width-(visible?965:880)));
         L("info").Visibility=visible && width<1080?Visibility.Collapsed:Visibility.Visible;
+        var llmDiv=At<Border>("llmDivider");
+        var llmStat=L("llmStatus");
+        if(llmDiv!=null && llmStat!=null)
+            llmDiv.Visibility=llmStat.Visibility=width<1020?Visibility.Collapsed:Visibility.Visible;
+        UpdateDirectorLayout();
     }
 
     void ApplyTheme(int index)
@@ -138,6 +143,7 @@ internal sealed partial class Desk
         UpdateDimensions();
         LayoutTheme();
         DrawScene();
+        RefreshDirectorTheme();
         Refresh();
         SetAmbient();
     }
@@ -155,7 +161,7 @@ internal sealed partial class Desk
     void HideMenus()
     {
         At<Border>("proSheet").Visibility=Visibility.Collapsed;
-        At<Grid>("workspace").IsEnabled=At<Grid>("zoom").Visibility!=Visibility.Visible;
+        At<Grid>("workspace").IsEnabled=!DirectorOpen && At<Grid>("zoom").Visibility!=Visibility.Visible;
         At<Grid>("scrim").Background=Paint("01000000");
         At<Grid>("scrim").Visibility=Visibility.Collapsed;
         At<Border>("themes").Visibility=Visibility.Collapsed;

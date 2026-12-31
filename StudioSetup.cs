@@ -97,7 +97,41 @@ internal static class StudioSetup
         }catch(IOException){}
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"QwenStudioData");
     }
+    internal static string TestHomeOverride
+    {
+        get
+        {
+            string raw=Environment.GetEnvironmentVariable("QWENSTUDIO_TEST_HOME");
+            if(String.IsNullOrWhiteSpace(raw))return null;
+            raw=raw.Trim();
+            if(!LocalDisks.Local(raw))return null;
+            try{
+                string full=Path.GetFullPath(raw);
+                if(File.Exists(full))return null;
+                var drive=new DriveInfo(Path.GetPathRoot(full));
+                if(drive.DriveType!=DriveType.Fixed&&drive.DriveType!=DriveType.Removable)return null;
+                for(var d=new DirectoryInfo(full);d!=null;d=d.Parent){
+                    if(d.Exists&&(d.Attributes&FileAttributes.ReparsePoint)!=0)return null;
+                }
+                return full;
+            }catch(Exception){return null;}
+        }
+    }
+    internal static string MutexName
+    {
+        get
+        {
+            string testHome=TestHomeOverride;
+            if(testHome==null)return @"Local\QwenStudio3.UI";
+            using(var sha=System.Security.Cryptography.SHA256.Create()){
+                byte[] hash=sha.ComputeHash(Encoding.UTF8.GetBytes(testHome.ToLowerInvariant()));
+                string sha8=BitConverter.ToString(hash,0,4).Replace("-","").ToLowerInvariant();
+                return @"Local\QwenStudio3.UI.Test."+sha8;
+            }
+        }
+    }
     internal static bool Installed { get{
+        if(TestHomeOverride!=null)return false;
         var dir=new DirectoryInfo(AppDir);
         return dir.Parent!=null && dir.Name.Equals("Studio",StringComparison.OrdinalIgnoreCase)
             && File.Exists(Path.Combine(AppDir,".setup-v31"));
@@ -105,6 +139,8 @@ internal static class StudioSetup
     static string Locate(){return KnownHome()??DefaultHome();}
     internal static string KnownHome()
     {
+        string testHome=TestHomeOverride;
+        if(testHome!=null)return testHome;
         var app = new DirectoryInfo(AppDir);
         if(Installed)return app.Parent.FullName;
         if (app.Name.Equals("Studio",StringComparison.OrdinalIgnoreCase) && app.Parent!=null &&
@@ -224,11 +260,12 @@ internal static class StudioSetup
         WriteFile(Profile(p.Home),Json(store));
         Desk.RememberNotice(Path.GetDirectoryName(installed));
         ApprovedFiles(p,store);
-        if(!Same(installed,Exe)){
+        bool testIsolated=TestHomeOverride!=null;
+        if(!testIsolated && !Same(installed,Exe)){
             try {WriteFile(Pointer,p.Home);}
             catch(Exception){ result.Summary+="\n请使用安装目录中的 Studio\\QwenDesk.exe 启动。"; }
         }
-        if(p.Shortcut&&!Installed){
+        if(!testIsolated && p.Shortcut && !Installed){
             try {CreateShortcut(installed);}
             catch(Exception){result.Summary+="\n桌面快捷方式创建失败，可直接打开 "+installed;}
         }
